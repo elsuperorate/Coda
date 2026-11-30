@@ -140,6 +140,7 @@ def cmd_code(args):
     folder = os.path.abspath(os.path.expanduser(args.folder or os.getcwd()))
     if not os.path.isdir(folder):
         sys.exit(f'coda: not a folder: {folder}')
+    C.repair_access()
     cfg = C.load_config()
     if not args.engine:
         replaced = C.fix_missing_engine(cfg)
@@ -171,9 +172,14 @@ def cmd_code(args):
     else:
         sys.stdout.write(f'\033]0;{title}\007')
         sys.stdout.flush()
-    os.makedirs(C.MARKER_DIR, exist_ok=True)
+    # The marker only feeds the session count on the C icon: never let it
+    # stop the agent from opening.
     marker = os.path.join(C.MARKER_DIR, f'term_{os.getpid()}_{int(time.time())}')
-    open(marker, 'w').close()
+    try:
+        os.makedirs(C.MARKER_DIR, exist_ok=True)
+        open(marker, 'w').close()
+    except OSError:
+        pass
 
     child = None
 
@@ -341,6 +347,7 @@ def strip_shell_aliases():
 
 
 def cmd_integrate(args):
+    C.repair_access()
     if not args.no_cleanup:
         cleanup_legacy(remove_old_copies=args.yes or None)
     else:
@@ -433,6 +440,16 @@ def cmd_doctor(_args):
     say(f'  command   : {C.BIN_LAUNCHER if os.path.exists(C.BIN_LAUNCHER) else "not installed"}')
     pids = coda_pids()
     say(f'  running   : {", ".join(map(str, pids)) if pids else "no"}')
+    log = os.path.join(C.HOME, '.coda-error.log')
+    if os.path.exists(log):
+        try:
+            with open(log, errors='replace') as f:
+                tail = f.read().rstrip().splitlines()[-8:]
+            say(f'  last error ({log}):')
+            for line in tail:
+                say(f'      {line}')
+        except OSError:
+            pass
     problems = []
     if inst.get('code_dir') and os.path.realpath(inst['code_dir']) != os.path.realpath(C.CODE_DIR):
         problems.append(f'this copy ({C.CODE_DIR}) is not the installed one ({inst["code_dir"]})')
@@ -486,20 +503,55 @@ def cmd_update(args):
             src = next(p for p in glob.glob(os.path.join(tmp, '*')) if os.path.isdir(p))
             if not os.path.exists(os.path.join(src, 'coda.py')):
                 sys.exit('coda: download does not look like Coda — update aborted')
-            if C.WINDOWS:   # Windows can't rename a folder that a running program uses
+            if C.WINDOWS:
+                # Windows often refuses to rename a folder (antivirus or the
+                # search indexer has a file open), so copy the new files over
+                # the old ones instead. The tray is stopped first, and started
+                # again whatever happens, so Coda never stays gone.
                 stop_coda()
-            old = C.CODE_DIR + '.old'
-            shutil.rmtree(old, ignore_errors=True)
-            os.rename(C.CODE_DIR, old)
-            shutil.move(src, C.CODE_DIR)
-            shutil.rmtree(old, ignore_errors=True)
+                try:
+                    _copy_over(src, C.CODE_DIR)
+                except Exception:
+                    spawn_gui('coda-tray.py')
+                    raise
+            else:
+                old = C.CODE_DIR + '.old'
+                shutil.rmtree(old, ignore_errors=True)
+                os.rename(C.CODE_DIR, old)
+                shutil.move(src, C.CODE_DIR)
+                shutil.rmtree(old, ignore_errors=True)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     # Re-run integration from the *new* code, then restart the tray.
-    subprocess.run(C.coda_command() + ['integrate', '--no-cleanup'], check=False)
+    r = subprocess.run(C.coda_command() + ['integrate', '--no-cleanup'], check=False,
+                       capture_output=True, text=True,
+                       creationflags=0x08000000 if C.WINDOWS else 0)   # no console window
+    if (r.stdout or r.stderr).strip():
+        say((r.stdout + r.stderr).rstrip())
     if args.restart and (stop_coda() or C.WINDOWS):
         spawn_gui('coda-tray.py')
     say('✓ Coda is up to date.')
+
+
+def _copy_over(src, dst):
+    """Make dst hold exactly src's files, overwriting in place."""
+    keep = set()
+    for root, _dirs, files in os.walk(src):
+        rel = os.path.relpath(root, src)
+        os.makedirs(os.path.join(dst, rel), exist_ok=True)
+        for f in files:
+            shutil.copy2(os.path.join(root, f), os.path.join(dst, rel, f))
+            keep.add(os.path.normcase(os.path.normpath(os.path.join(rel, f))))
+    for root, _dirs, files in os.walk(dst):
+        if '__pycache__' in root.split(os.sep):
+            continue
+        rel = os.path.relpath(root, dst)
+        for f in files:
+            if os.path.normcase(os.path.normpath(os.path.join(rel, f))) not in keep:
+                try:
+                    os.remove(os.path.join(root, f))
+                except OSError:
+                    pass
 
 
 # ── coda uninstall ────────────────────────────────────────────────────
@@ -617,4 +669,17 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        # Call Coda runs without a window on Windows, so an error would vanish:
+        # keep it where `coda doctor` and the user can find it.
+        import datetime
+        import traceback
+        try:
+            with open(os.path.join(C.HOME, '.coda-error.log'), 'a') as f:
+                f.write(f'\n--- {datetime.datetime.now()}  coda {" ".join(sys.argv[1:])} ---\n')
+                traceback.print_exc(file=f)
+        except OSError:
+            pass
+        raise

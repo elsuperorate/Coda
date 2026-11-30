@@ -28,6 +28,7 @@ _lock_fp = None
 
 def is_already_running():
     global _lock_fp
+    C.repair_access()
     C.ensure_private_dir(C.RUNTIME_DIR)
     _lock_fp = open(LOCK_FILE, 'a+')
     try:

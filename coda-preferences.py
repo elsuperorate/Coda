@@ -278,16 +278,30 @@ class PreferencesApp:
         try:
             r = subprocess.run(self._coda('update', '--no-restart'),
                                capture_output=True, text=True, timeout=180,
-                               env=dict(os.environ, CODA_CALLER_PID=str(os.getpid())))
+                               env=dict(os.environ, CODA_CALLER_PID=str(os.getpid())),
+                               creationflags=0x08000000 if C.WINDOWS else 0)   # no console window
         except Exception as e:
             return _ui(f'Error: {str(e)[:100]}', 'red')
         out = (r.stdout + r.stderr).strip()
         if r.returncode != 0:
+            if C.WINDOWS:   # the update stopped the tray; make sure it is back
+                self.root.after(0, self._ensure_tray)
             return _ui(f'Error: {out.splitlines()[-1][:100] if out else "update failed"}', 'red')
         if 'Already up to date' in out:
             return _ui('Already up to date.', 'gray')
+        if C.WINDOWS:
+            # On Windows the update had to stop the tray, so start the new one
+            # now instead of asking (saying "no" would leave Coda closed).
+            _ui('Updated! Restarting Coda…', 'green')
+            self.root.after(800, self._restart_coda)
+            return
         _ui('Updated!', 'green')
         self.root.after(200, self._ask_restart)
+
+    def _ensure_tray(self):
+        pid = C.read_tray_pid()
+        if not (pid and C.pid_alive(pid) and C.pid_is_python(pid)):
+            C.detached_popen([C.python_bin(gui=True), os.path.join(C.CODE_DIR, 'coda-tray.py')])
 
     def _uninstall(self):
         if not messagebox.askyesno(
@@ -356,6 +370,8 @@ class PreferencesApp:
                     old_pid = int(f.read().strip())
             except (OSError, ValueError):
                 pass
+        if old_pid and not (C.pid_alive(old_pid) and C.pid_is_python(old_pid)):
+            old_pid = None   # stale: that number may belong to another program now
         if old_pid:
             C.terminate(old_pid, tree=False)
             for _ in range(50):

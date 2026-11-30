@@ -10,9 +10,10 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 import tempfile
 
-VERSION  = '2.1.2'
+VERSION  = '2.1.3'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -94,7 +95,53 @@ LEGACY_CONFIG_KEYS = (
 
 
 def ensure_private_dir(path):
-    os.makedirs(path, mode=0o700, exist_ok=True)
+    if WINDOWS:
+        # Folders under %APPDATA% / %TEMP% are already private to the user.
+        # Don't pass mode=0o700 here: since Python 3.12.4 that makes Windows
+        # lock the folder to its creator, and a folder made from a PowerShell
+        # run "as administrator" then belongs to Administrators, so normal
+        # Coda (right-click, tray) can't open it.
+        os.makedirs(path, exist_ok=True)
+        repair_dir_access(path)
+    else:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+
+
+def _writable(path):
+    probe = os.path.join(path, f'.coda-probe-{os.getpid()}')
+    try:
+        open(probe, 'w').close()
+        os.remove(probe)
+        return True
+    except OSError:
+        return False
+
+
+def repair_dir_access(path):
+    """Windows: fix a Coda folder that this user can't write to (locked by an
+    older Coda run as administrator). First reset its permissions; if that
+    isn't allowed, move it aside and start a fresh one. Returns True if fine."""
+    if not WINDOWS or not os.path.isdir(path) or _writable(path):
+        return True
+    subprocess.run(['icacls', path, '/reset', '/T', '/C', '/Q'], capture_output=True,
+                   creationflags=0x08000000)
+    if _writable(path):
+        return True
+    try:
+        os.rename(path, f'{path}.locked-{int(time.time())}')
+        os.makedirs(path, exist_ok=True)
+    except OSError:
+        return False
+    return _writable(path)
+
+
+def repair_access():
+    """Make sure Coda can use its settings and session folders."""
+    for d in (CONFIG_DIR, RUNTIME_DIR):
+        try:
+            repair_dir_access(d)
+        except Exception:
+            pass
 
 
 # ── Config ────────────────────────────────────────────────────────────
@@ -221,6 +268,32 @@ def terminate(pid, tree=True, force=False):
         os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
     except OSError:
         pass
+
+
+def pid_is_python(pid):
+    """True if `pid` is a Python process (a stale PID file can point at an
+    unrelated program once Windows reuses the number)."""
+    try:
+        if WINDOWS:
+            import ctypes
+            from ctypes import wintypes
+            k32 = ctypes.windll.kernel32
+            h = k32.OpenProcess(0x1000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            try:
+                buf = ctypes.create_unicode_buffer(1024)
+                size = wintypes.DWORD(len(buf))
+                if not k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                    return False
+                return 'python' in os.path.basename(buf.value).lower()
+            finally:
+                k32.CloseHandle(h)
+        out = subprocess.run(['ps', '-o', 'comm=', '-p', str(int(pid))],
+                             capture_output=True, text=True).stdout
+        return 'python' in out.lower()
+    except Exception:
+        return False
 
 
 def detached_popen(argv, **kw):

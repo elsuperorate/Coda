@@ -95,6 +95,14 @@ Write-Host ''
 Write-Host '   CODA' -ForegroundColor Blue
 Write-Host '   Right-click any folder -> your AI coding agent opens there'
 
+# Coda is per user: it should not be installed from an administrator window.
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+           ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+    Warn 'This PowerShell runs as administrator. That is not needed: Coda installs'
+    Warn 'just for you. Next time open PowerShell normally. (Installing anyway.)'
+}
+
 # Stop a running Coda first (it is started again at the end).
 $running = Get-CimInstance Win32_Process |
     Where-Object { $_.CommandLine -match 'coda-(tray|preferences)\.py' }
