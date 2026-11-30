@@ -177,7 +177,8 @@ if (-not $Engine) {
     Write-Host '    codex         Codex CLI'
     Write-Host '    cursor-agent  Cursor Agent'
     Write-Host '    gemini        Gemini CLI'
-    Write-Host '    aider         Aider - works with local Ollama models or an API key'
+    Write-Host '    aider         Aider (optional; Coda installs it only if you pick it):'
+    Write-Host '                  for local Ollama models, or a Gemini, Claude or OpenAI key'
     $Engine = Ask 'Which agent should open' $default
 }
 $Engine = $Engine.ToLower()

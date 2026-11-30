@@ -13,7 +13,7 @@
 #    --skip-system    don't install system packages (apt / brew)
 #    --engine NAME    coding agent "Call Coda" opens: claude, codex, cursor-agent,
 #                     gemini or aider (default: the first one already installed,
-#                     else aider)
+#                     else claude). Aider is only installed when you pick it.
 #    --skip-aider     don't install aider
 #    --no-autostart   don't start Coda on login
 #    --no-start       don't start Coda when the install finishes
@@ -155,17 +155,18 @@ ok "$VENV"
 # ── 4: Coding agent ─────────────────────────────────────────────
 step 4 "Coding agent for right-click → Call Coda"
 if [ -z "$ENGINE" ] && [ -f "$CONFIG_FILE" ] && [ "$RECONFIGURE" = 0 ]; then
-    ENGINE=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; print(C.load_config().get('engine','aider'))")
+    ENGINE=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; print(C.load_config().get('engine',''))")
 fi
 if [ -z "$ENGINE" ]; then
     FOUND=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; print(' '.join(e for e in C.installed_engines() if e != 'aider'))")
-    DEFAULT_ENGINE=${FOUND%% *}; DEFAULT_ENGINE=${DEFAULT_ENGINE:-aider}
+    DEFAULT_ENGINE=${FOUND%% *}; DEFAULT_ENGINE=${DEFAULT_ENGINE:-claude}
     [ -n "$FOUND" ] && echo -e "  ${GRAY}Found on this computer: ${FOUND}${NC}"
     echo "    claude        Claude Code"
     echo "    codex         Codex CLI"
     echo "    cursor-agent  Cursor Agent"
     echo "    gemini        Gemini CLI"
-    echo "    aider         Aider — works with local Ollama models, Gemini, Claude or OpenAI keys"
+    echo "    aider         Aider (optional; Coda installs it only if you pick it):"
+    echo "                  for local Ollama models, or a Gemini, Claude or OpenAI key"
     ask ENGINE "Which agent should open" "$DEFAULT_ENGINE"
 fi
 "$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; sys.exit(0 if C.find_engine('$ENGINE') or '$ENGINE'=='aider' else 1)" \

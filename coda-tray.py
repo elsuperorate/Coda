@@ -371,7 +371,7 @@ def make_switch_engine_fn(engine):
 
 def _engine_item(key):
     return item(C.ENGINES[key]['label'], make_switch_engine_fn(key), radio=True,
-                checked=lambda i: load_config().get('engine', 'aider') == key)
+                checked=lambda i: load_config().get('engine', C.DEFAULT_CONFIG['engine']) == key)
 
 def _provider_item(label, name):
     return item(label, make_switch_provider_fn(name), radio=True,
@@ -392,7 +392,7 @@ def build_menu():
         item(f'Agent: {C.session_label(cfg)}', None, enabled=False),
         item('Coding Agent', engine_menu),
     ]
-    if cfg.get('engine', 'aider') == 'aider':
+    if cfg.get('engine', C.DEFAULT_CONFIG['engine']) == 'aider':
         entries.append(item('Aider Model', provider_menu))
     entries += [
         Menu.SEPARATOR,

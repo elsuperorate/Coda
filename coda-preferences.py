@@ -179,7 +179,7 @@ class PreferencesApp:
         f.columnconfigure(1, weight=1)
 
     def _engine_key(self):
-        return self._engine_labels.get(self.var_engine.get(), 'aider')
+        return self._engine_labels.get(self.var_engine.get(), 'claude')
 
     def _on_engine_change(self, event=None):
         key = self._engine_key()
@@ -296,7 +296,8 @@ class PreferencesApp:
                 "  •  Your Coda settings\n"
                 "  •  The app launcher, autostart and right-click menu\n"
                 "  •  The 'coda' terminal command\n"
-                "  •  The coding engine (aider) installed for Coda\n\n"
+                + ("  •  Aider, which Coda installed for you\n" if os.path.isdir(C.AIDER_ENV) else "")
+                + "\n"
                 "A git checkout of Coda's source code is never deleted.\n\n"
                 "This cannot be undone. Are you sure?",
                 icon='warning'):
@@ -309,8 +310,8 @@ class PreferencesApp:
     # ── Load values ───────────────────────────────────
     def _load_values(self):
         c = self.cfg
-        engine = c.get('engine', 'aider')
-        self.var_engine.set(C.ENGINES.get(engine, C.ENGINES['aider'])['label'])
+        engine = c.get('engine', C.DEFAULT_CONFIG['engine'])
+        self.var_engine.set(C.ENGINES.get(engine, C.ENGINES['claude'])['label'])
         self._on_engine_change()
         self.var_provider.set(c.get('provider', 'Ollama (local)'))
         self.var_ip.set(c.get('ollama_ip', ''))

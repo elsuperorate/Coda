@@ -76,7 +76,7 @@ ENGINES = {
 }
 
 DEFAULT_CONFIG = {
-    'engine':           'aider',
+    'engine':           'claude',
     'provider':         'Ollama (local)',
     'ollama_ip':        'localhost',
     'model':            '',
@@ -294,7 +294,7 @@ def installed_engines():
 
 
 def session_label(cfg):
-    engine = cfg.get('engine', 'aider')
+    engine = cfg.get('engine', DEFAULT_CONFIG['engine'])
     if engine == 'aider':
         return cfg.get('provider', 'Ollama (local)')
     return ENGINES.get(engine, {}).get('label', engine)

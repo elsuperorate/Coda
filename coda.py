@@ -141,7 +141,7 @@ def cmd_code(args):
     if not os.path.isdir(folder):
         sys.exit(f'coda: not a folder: {folder}')
     cfg = C.load_config()
-    engine = args.engine or cfg.get('engine', 'aider')
+    engine = args.engine or cfg.get('engine', C.DEFAULT_CONFIG['engine'])
     if engine not in C.ENGINES:
         sys.exit(f'coda: unknown coding agent "{engine}" (choose from: {", ".join(C.ENGINES)})')
     exe = C.find_engine(engine)
@@ -422,7 +422,7 @@ def cmd_doctor(_args):
     say(f'  config    : {C.CONFIG_FILE}' + ('' if os.path.exists(C.CONFIG_FILE) else '  (missing)'))
     say(f'  python    : {C.python_bin()}')
     cfg = C.load_config()
-    eng = cfg.get('engine', 'aider')
+    eng = cfg.get('engine', C.DEFAULT_CONFIG['engine'])
     say(f'  agent     : {C.ENGINES.get(eng, {}).get("label", eng)} → {C.find_engine(eng) or "NOT FOUND"}')
     say(f'  available : {", ".join(C.ENGINES[e]["label"] for e in C.installed_engines()) or "none"}')
     say(f'  command   : {C.BIN_LAUNCHER if os.path.exists(C.BIN_LAUNCHER) else "not installed"}')
