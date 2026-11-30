@@ -167,7 +167,7 @@ function Coda-Py($code) {
 # -- 4: Coding agent ----------------------------------------------
 Step 4 'Coding agent for right-click -> Call Coda'
 if (-not $Engine -and (Test-Path (Join-Path $env:APPDATA 'Coda\config.json'))) {
-    $Engine = Coda-Py "print(C.load_config().get('engine', ''))"
+    $Engine = Coda-Py "C.fix_missing_engine(); print(C.load_config().get('engine', ''))"
 }
 if (-not $Engine) {
     $found = (Coda-Py "print(' '.join(e for e in C.installed_engines() if e != 'aider'))")

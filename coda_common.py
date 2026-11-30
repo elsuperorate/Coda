@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 
-VERSION  = '2.1.1'
+VERSION  = '2.1.2'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -291,6 +291,23 @@ def find_engine(name):
 
 def installed_engines():
     return [k for k in ENGINES if find_engine(k)]
+
+
+def fix_missing_engine(cfg=None):
+    """If the chosen agent isn't installed but another one is, switch to that
+    one and save it. (Older versions defaulted to Aider, so a user with only
+    Claude Code could end up stuck on an Aider that was never installed.)
+    Returns the agent that was replaced, or None if nothing changed."""
+    cfg = cfg if cfg is not None else load_config()
+    engine = cfg.get('engine') or DEFAULT_CONFIG['engine']
+    if engine in ENGINES and find_engine(engine):
+        return None
+    others = [e for e in installed_engines() if e != engine]
+    if not others:
+        return None
+    cfg['engine'] = others[0]
+    save_config(cfg)
+    return engine
 
 
 def session_label(cfg):

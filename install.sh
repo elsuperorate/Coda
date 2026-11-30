@@ -155,7 +155,7 @@ ok "$VENV"
 # ── 4: Coding agent ─────────────────────────────────────────────
 step 4 "Coding agent for right-click → Call Coda"
 if [ -z "$ENGINE" ] && [ -f "$CONFIG_FILE" ] && [ "$RECONFIGURE" = 0 ]; then
-    ENGINE=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; print(C.load_config().get('engine',''))")
+    ENGINE=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; C.fix_missing_engine(); print(C.load_config().get('engine',''))")
 fi
 if [ -z "$ENGINE" ]; then
     FOUND=$("$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; print(' '.join(e for e in C.installed_engines() if e != 'aider'))")

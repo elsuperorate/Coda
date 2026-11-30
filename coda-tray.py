@@ -459,6 +459,10 @@ def main():
     write_lock()
     atexit.register(_cleanup_runtime)
     try:
+        C.fix_missing_engine()   # e.g. stuck on an Aider that was never installed
+    except Exception:
+        pass
+    try:
         show_splash()
     except Exception:
         pass  # splash is cosmetic — don't let it block tray startup

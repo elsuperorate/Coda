@@ -141,6 +141,11 @@ def cmd_code(args):
     if not os.path.isdir(folder):
         sys.exit(f'coda: not a folder: {folder}')
     cfg = C.load_config()
+    if not args.engine:
+        replaced = C.fix_missing_engine(cfg)
+        if replaced:
+            say(f'coda: {C.ENGINES.get(replaced, {}).get("label", replaced)} is not installed, so Coda '
+                f'now opens {C.ENGINES[cfg["engine"]]["label"]} (change it in Coda → Preferences).')
     engine = args.engine or cfg.get('engine', C.DEFAULT_CONFIG['engine'])
     if engine not in C.ENGINES:
         sys.exit(f'coda: unknown coding agent "{engine}" (choose from: {", ".join(C.ENGINES)})')
