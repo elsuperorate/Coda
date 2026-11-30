@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 
-VERSION  = '2.1.0'
+VERSION  = '2.1.1'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
