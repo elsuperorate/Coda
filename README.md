@@ -249,6 +249,14 @@ Pull requests welcome! Ideas:
 
 ---
 
+## Support Coda
+
+Coda is made by one person and stays free of ads and tracking. It is free to try: after 14 days, a small window asks once a week whether you'd like to support it.
+
+**[Get Coda on Agensi](https://agensi.io/skills/coda-call-your-favorite-ai-coding-agent-from-any-folder)**: installs in one step through your AI agent, supports its developer, and turns the reminder off for good (your settings are kept). Thank you!
+
+---
+
 ## License, terms and privacy
 
 The code is MIT-licensed (see [LICENSE](LICENSE)).

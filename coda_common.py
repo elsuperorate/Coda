@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.5.0'
+VERSION  = '2.5.1'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -100,7 +100,7 @@ RECENT_MAX = 15
 # support it on Agensi. The copy sold there carries a SUPPORTER file, which
 # switches the reminder off for good. Nothing is ever sent anywhere: the
 # dates live in the user's own config file.
-SUPPORT_URL = ''          # the Agensi listing; empty = no reminders yet
+SUPPORT_URL = 'https://agensi.io/skills/coda-call-your-favorite-ai-coding-agent-from-any-folder'   # the Agensi listing; empty = no reminders
 TRIAL_DAYS = 14
 REMIND_EVERY_DAYS = 7
 SUPPORTER_FILE = 'SUPPORTER'   # shipped only inside the Agensi zip
