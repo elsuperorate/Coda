@@ -147,7 +147,7 @@ def cmd_code(args):
         if replaced:
             say(f'coda: {C.ENGINES.get(replaced, {}).get("label", replaced)} is not installed, so Coda '
                 f'now opens {C.ENGINES[cfg["engine"]]["label"]} (change it in Coda → Preferences).')
-    engine = args.engine or cfg.get('engine', C.DEFAULT_CONFIG['engine'])
+    engine = args.engine or C.engine_for(folder, cfg)   # a folder can have its own agent
     if engine not in C.ENGINES:
         sys.exit(f'coda: unknown coding agent "{engine}" (choose from: {", ".join(C.ENGINES)})')
     exe = C.find_engine(engine)

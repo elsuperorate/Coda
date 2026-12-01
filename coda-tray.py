@@ -330,34 +330,16 @@ def history_menu():
                                 item('Clear recent folders', clear_recent)))
 
 
-# --- Launch Preferences (single instance) ---
+# --- Preferences: Coda's window, on Folders (it keeps itself to one copy) ---
 _prefs_proc = None
 
 def launch_preferences(icon=None, query=None):
     global _prefs_proc
-    def _launch():
-        global _prefs_proc
-        if _prefs_proc is not None and _prefs_proc.poll() is None:
-            if PLATFORM == 'Darwin':
-                try:
-                    subprocess.run([
-                        'osascript', '-e',
-                        'tell application "System Events"\n'
-                        'set frontmost of (first process whose name contains "python") to true\n'
-                        'end tell'
-                    ], capture_output=True, timeout=2)
-                except Exception:
-                    pass
-            elif not C.WINDOWS:
-                try:
-                    subprocess.run(['wmctrl', '-a', 'Coda — Preferences'],
-                                   capture_output=True, timeout=2)
-                except Exception:
-                    pass
-            return
-        script = os.path.join(C.CODE_DIR, 'coda-preferences.py')
-        _prefs_proc = subprocess.Popen([sys.executable, script])
-    threading.Thread(target=_launch, daemon=True).start()
+    try:
+        _prefs_proc = C.detached_popen([C.python_bin(gui=True),
+                                        os.path.join(C.CODE_DIR, 'coda-preferences.py')])
+    except Exception as e:
+        show_notification("Coda Error", str(e))
 
 # --- Model switcher ---
 def make_switch_provider_fn(provider_name):

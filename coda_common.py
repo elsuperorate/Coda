@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.3.0'
+VERSION  = '2.4.0'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -457,6 +457,22 @@ def import_agent_history():
     return len(added)
 
 
+def engine_for(folder, cfg=None):
+    """The agent for `folder`: its own (Preferences → Agent → Folder agents,
+    also covering subfolders), else the default one."""
+    cfg = cfg if cfg is not None else load_config()
+    fe = {_norm(k): v for k, v in (cfg.get('folder_engines') or {}).items() if v in ENGINES}
+    p = os.path.abspath(folder)
+    while fe:
+        if _norm(p) in fe:
+            return fe[_norm(p)]
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+    return cfg.get('engine') or DEFAULT_CONFIG['engine']
+
+
 def history_entries(limit=None):
     """[(folder, pinned)]: pinned first (in the order they were pinned), then
     recent ones, newest first. Folders that no longer exist are left out."""
@@ -672,7 +688,8 @@ def open_session_window(folder, resume=False):
     """Open a new terminal window running a Coda coding session in `folder`.
     resume=True continues the agent's last conversation in that folder."""
     folder = os.path.abspath(os.path.expanduser(folder))
-    title = f'Coda · {session_label(load_config())}'
+    cfg = load_config()
+    title = f'Coda · {session_label(dict(cfg, engine=engine_for(folder, cfg)))}'
     argv = coda_command() + ['code', '--keep-open'] + (['--continue'] if resume else []) + [folder]
     if WINDOWS:
         wt = shutil.which('wt') or shutil.which('wt.exe')

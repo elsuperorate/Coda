@@ -34,7 +34,7 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 
 ## Coding agents
 
-**Call Coda opens the coding agent you already use.** Pick one in Preferences or from the tray (*Coding Agent*):
+**Call Coda opens the coding agent you already use.** Pick the default in C → *Coding Agent* or in Coda's window → **Agent**. Under *Folder agents* you can give single folders their own agent (subfolders included): say Aider with your local Ollama for one project and Claude Code everywhere else.
 
 | Agent | Notes |
 |---|---|
@@ -59,7 +59,11 @@ coda        # new conversation
 coda -c     # continue the last conversation in this folder
 ```
 
-### The folder list (Ctrl+Alt+C)
+### Coda's window (Ctrl+Alt+C)
+
+One window with three tabs: **Folders** (opens first), **Agent** and **General**. C → Launch Coda and C → Preferences open it too.
+
+On **Folders**:
 
 | Key | Does |
 |---|---|
@@ -68,12 +72,13 @@ coda -c     # continue the last conversation in this folder
 | **Enter** | continue the agent's last conversation in that folder |
 | **Ctrl+Enter** | start a new conversation there |
 | Ctrl+1 … 9 | continue in folder 1 … 9 |
-| **Ctrl+P** | pin / unpin: pinned folders stay at the top |
+| **☆ / ★** (click) or **Ctrl+P** | pin / unpin: pinned folders stay at the top |
+| right-click | continue, new, pin, or pick an agent for that folder |
 | Delete | remove from the list |
 | Ctrl+O | browse for another folder |
 | Esc | close |
 
-If there is nothing to continue yet, Coda starts a new conversation. The shortcut can be turned off in Preferences → General. On macOS use **C → Launch Coda** (no global shortcut yet).
+If there is nothing to continue yet, Coda starts a new conversation. The shortcut can be turned off under **General**. On macOS use **C → Launch Coda** (no global shortcut yet).
 
 | Agent | "Continue" runs |
 |---|---|
@@ -199,7 +204,7 @@ Your desktop
 │   ├── Launch Coda  ──────────────► pinned + recent folders (also Ctrl+Alt+C)
 │   ├── History ▸  ────────────────► recent folders → Continue or New conversation
 │   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
-│   ├── Preferences  ──────────────► configure everything
+│   ├── Preferences  ──────────────► Coda's window: Folders · Agent · General
 │   └── Quit  ─────────────────────► closes everything cleanly
 │
 ├── File manager right-click  (Linux, Windows)

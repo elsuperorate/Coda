@@ -205,10 +205,24 @@ def apply(root, setting=None):
     s('TLabelframe', background=c['bg'], bordercolor=c['border'])
     s('TLabelframe.Label', background=c['bg'], foreground=c['fg'], font=FONT_SECTION)
     s('TSeparator', background=c['border'])
+    s('Treeview', background=c['field'], fieldbackground=c['field'], foreground=c['fg'],
+      bordercolor=c['border'], lightcolor=c['field'], darkcolor=c['field'], font=FONT_LIST)
+    m('Treeview', background=[('selected', c['sel'])], foreground=[('selected', c['selfg'])])
+    s('Treeview.Heading', background=c['bg'], foreground=c['dim'], font=FONT_SMALL,
+      bordercolor=c['border'], lightcolor=c['bg'], darkcolor=c['bg'], relief='flat')
+    m('Treeview.Heading', background=[('active', c['bg'])])
     s('Vertical.TScrollbar', background=c['button'], troughcolor=c['field'],
       bordercolor=c['field'], arrowcolor=c['dim'], lightcolor=c['button'], darkcolor=c['button'])
     m('Vertical.TScrollbar', background=[('active', c['button_hover'])])
     return c
+
+
+def row_height(root):
+    from tkinter import font as tkfont
+    try:
+        return tkfont.Font(root=root, font=FONT_LIST).metrics('linespace') + 10
+    except Exception:
+        return 26
 
 
 def header(parent, title, right=''):
