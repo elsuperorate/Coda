@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.2.4'
+VERSION  = '2.3.0'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'

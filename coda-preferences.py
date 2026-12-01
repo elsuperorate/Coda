@@ -51,7 +51,7 @@ class PreferencesApp:
         self.root.title("Coda — Preferences")
         self.root.resizable(True, True)
         self.cfg = load_config()
-        self.col = UI.apply(root, self.cfg.get('theme', 'light'))
+        self.col = UI.apply(root)
         UI.set_icon(root)
         self._build_ui()
         self._load_values()
@@ -198,13 +198,6 @@ class PreferencesApp:
         ttk.Label(f, text="Run 'coda' in any project folder to start a coding session.",
                   style='Dim.TLabel').grid(row=3, column=0, columnspan=2, sticky='w')
 
-        ttk.Label(f, text="Theme:").grid(row=4, column=0, sticky='w', pady=10)
-        self.var_theme = tk.StringVar()
-        ttk.Combobox(f, textvariable=self.var_theme, values=['Light', 'Dark', 'Auto'],
-                     state='readonly', width=14).grid(row=4, column=1, sticky='w', pady=10)
-        ttk.Label(f, text="Restart Coda to apply a theme change", style='Dim.TLabel').grid(
-            row=5, column=0, columnspan=2, sticky='w')
-
         ttk.Label(f, text="Shortcut:").grid(row=6, column=0, sticky='w', pady=(14, 4))
         self.var_hotkey = tk.BooleanVar()
         self.chk_hotkey = ttk.Checkbutton(f, text=f"{C.HOTKEY_LABEL} opens your pinned and recent folders",
@@ -312,7 +305,6 @@ class PreferencesApp:
         self._on_provider_change()
         self.var_model.set(c.get('model', ''))
 
-        self.var_theme.set(c.get('theme', 'light').capitalize())
         self.var_hotkey.set(bool(c.get('hotkey', True)))
 
     # ── Save ──────────────────────────────────────────
@@ -323,7 +315,6 @@ class PreferencesApp:
             "ollama_ip":         self.var_ip.get().strip(),
             "model":             self.var_model.get().strip(),
             "api_key":           self.var_key.get().strip(),
-            "theme":             self.var_theme.get().lower(),
             "hotkey":            bool(self.var_hotkey.get()),
         })
         if C.PLATFORM == 'Linux' and C.gnome_hotkey_supported():

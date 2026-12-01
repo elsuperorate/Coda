@@ -298,27 +298,11 @@ def launch_coda(icon=None, query=None):
         show_notification("Coda Error", str(e))
 
 
-def make_open_folder_fn(folder, resume=True):
-    def _open(icon, query):
-        try:
-            C.open_session_window(folder, resume=resume)
-        except Exception as e:
-            show_notification("Coda Error", str(e))
-    return _open
-
-
-def make_folder_popup_fn(folder):
+def make_folder_choice_fn(folder):
     def _popup(icon, query):
         C.detached_popen([C.python_bin(gui=True), os.path.join(C.CODE_DIR, 'coda-launcher.py'),
                           '--folder', folder])
     return _popup
-
-
-def make_toggle_pin_fn(folder):
-    def _toggle(icon, query):
-        C.set_pinned(folder, not C.is_pinned(folder))
-        icon.menu = build_menu()
-    return _toggle
 
 
 def clear_recent(icon, query):
@@ -334,27 +318,14 @@ def _menu_text(text):
 TRAY_FOLDERS = 10   # how many pinned + recent folders the History menu shows
 
 def history_menu():
-    """C → History ▸ : pinned folders (★) first, then recent ones. Each folder
-    has its own small menu: Continue / New conversation / Pin."""
+    """C → History ▸ : pinned folders (★) first, then recent ones. A click
+    opens a small window: Continue (the default) or New conversation."""
     entries = C.history_entries(limit=TRAY_FOLDERS)
     if not entries:
         return item('History', Menu(item('No recent folders yet', None, enabled=False)))
     labels = C.folder_labels([f for f, _ in entries])
-    if PLATFORM == 'Linux':
-        # GNOME draws a submenu inside a submenu as a confusing stack, so here
-        # a folder opens Coda's own small menu at the mouse pointer instead.
-        folders = [item(_menu_text(('★  ' if pinned else '      ') + name), make_folder_popup_fn(f))
-                   for (f, pinned), name in zip(entries, labels)]
-        return item('History', Menu(*folders, Menu.SEPARATOR,
-                                    item('Clear recent folders', clear_recent)))
-    folders = [
-        item(_menu_text(('★  ' if pinned else '      ') + name), Menu(
-            item('Continue last conversation', make_open_folder_fn(f, resume=True), default=True),
-            item('New conversation', make_open_folder_fn(f, resume=False)),
-            Menu.SEPARATOR,
-            item('Unpin' if pinned else 'Pin to top', make_toggle_pin_fn(f)),
-        ))
-        for (f, pinned), name in zip(entries, labels)]
+    folders = [item(_menu_text(('★  ' if pinned else '') + name), make_folder_choice_fn(f))
+               for (f, pinned), name in zip(entries, labels)]
     return item('History', Menu(*folders, Menu.SEPARATOR,
                                 item('Clear recent folders', clear_recent)))
 

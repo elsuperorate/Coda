@@ -11,7 +11,7 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | Feature | Description |
 |---|---|
 | **Right-click → Call Coda** | Opens your coding agent in any folder from the file manager (Linux with GNOME Files, and Windows) |
-| **History** | C → History lists your recent folders: continue the last conversation, start a new one, or pin a folder to the top |
+| **History** | C → History lists your recent folders; pick one and press Enter to continue where you left off (or choose *New conversation*) |
 | **Ctrl+Alt+C** | A keyboard-only folder list from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
 | **Continue the last conversation** | Opening a recent folder continues your agent's last conversation there (`claude --continue`, `codex resume --last`, …) |
 | **`coda` command** | Type `coda` in any terminal to start a session in that folder |
@@ -19,6 +19,7 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | **Session fill level** | The C icon fills green → yellow → red as coding sessions open (up to 10) |
 | **Fully offline option** | Aider with a local Ollama model: nothing leaves your machine |
 | **Clean install & uninstall** | One command installs, `coda update` updates, `coda uninstall` removes every trace |
+| **System look** | Coda's windows use your desktop's own colours, font and light/dark mode |
 | **Privacy** | Coda collects nothing: no accounts, no analytics, no servers |
 
 ---
@@ -49,7 +50,7 @@ Start a session in four ways:
 
 - **Right-click any folder → Call Coda** in your file manager *(Linux and Windows; see the notes below)*
 - **Ctrl+Alt+C** anywhere → your pinned and recent folders (or **C → Launch Coda**)
-- **C → History → a folder** in the tray → *Continue last conversation*, *New conversation* or *Pin to top* (on Linux this opens as a small menu at your mouse pointer)
+- **C → History → a folder** in the tray → a small window: **Continue** (Enter) or **New conversation**
 - From the terminal:
 
 ```bash
@@ -196,7 +197,7 @@ Your desktop
 │
 ├── System tray  (C icon)
 │   ├── Launch Coda  ──────────────► pinned + recent folders (also Ctrl+Alt+C)
-│   ├── History ▸  ────────────────► pinned (★) + recent folders ▸ continue / new / pin
+│   ├── History ▸  ────────────────► recent folders → Continue or New conversation
 │   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
 │   ├── Preferences  ──────────────► configure everything
 │   └── Quit  ─────────────────────► closes everything cleanly

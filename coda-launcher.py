@@ -210,14 +210,7 @@ class Launcher:
         self.root.destroy()
 
     def browse(self):
-        if C.PLATFORM == 'Darwin':
-            r = subprocess.run(['osascript', '-e',
-                                'set f to choose folder with prompt "Choose your project folder:"\n'
-                                'return POSIX path of f'], capture_output=True, text=True)
-            folder = r.stdout.strip().rstrip('/') if r.returncode == 0 else ''
-        else:
-            folder = filedialog.askdirectory(title='Coda — Choose your project folder',
-                                             initialdir=C.HOME, parent=self.root)
+        folder = UI.pick_folder(self.root)
         if folder:
             self.open(os.path.normpath(folder))
         else:
@@ -262,58 +255,100 @@ class Launcher:
         m.tk_popup(e.x_root, e.y_root)
 
 
-def folder_menu(folder):
-    """A small menu at the mouse pointer for one folder: Continue / New / Pin.
-    Used by C → History on Linux, where GNOME would otherwise stack a second
-    submenu inside the first one instead of opening it to the side."""
+QUESTION = 'Continue the last conversation in this folder, or start a new one?'
+
+
+def _gtk_choice(folder):
+    """Linux: a real GTK dialog, so it looks like the rest of the desktop.
+    Returns True (continue), False (new) or None (closed)."""
+    import html
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk
+    d = Gtk.Dialog(title='Coda')
+    d.set_position(Gtk.WindowPosition.CENTER)
+    d.set_keep_above(True)
+    d.set_resizable(False)
+    icon = os.path.join(C.HOME, '.local', 'share', 'icons', 'coda.png')
+    if os.path.exists(icon):
+        d.set_icon_from_file(icon)
+    d.add_button('New conversation', 2)
+    cont = d.add_button('Continue', 1)
+    cont.get_style_context().add_class('suggested-action')
+    cont.set_can_default(True)
+    d.set_default_response(1)
+
+    box = d.get_content_area()
+    box.set_spacing(6)
+    box.set_border_width(18)
+    title = Gtk.Label(xalign=0)
+    title.set_markup(f'<b><big>{html.escape(C.folder_labels([folder])[0])}</big></b>')
+    path = Gtk.Label(label=C.short_path(folder), xalign=0)
+    path.get_style_context().add_class('dim-label')
+    question = Gtk.Label(label=QUESTION, xalign=0)
+    question.set_margin_top(10)
+    question.set_margin_bottom(6)
+    for w in (title, path, question):
+        box.pack_start(w, False, False, 0)
+    d.show_all()
+    cont.grab_default()
+    cont.grab_focus()
+    d.present()
+    r = d.run()
+    d.destroy()
+    return {1: True, 2: False}.get(r)
+
+
+def _tk_choice(folder):
+    """Windows / macOS: Tk with the native theme."""
     root = tk.Tk()
-    root.withdraw()
-    col = UI.apply(root)
-    pinned = C.is_pinned(folder)
+    root.title('Coda')
+    root.resizable(False, False)
+    UI.apply(root)
+    UI.set_icon(root)
+    result = [None]
 
-    def run(fn):
-        def _do():
-            try:
-                fn()
-            finally:
-                root.after(50, root.destroy)
-        return _do
+    def choose(v):
+        result[0] = v
+        root.destroy()
 
-    m = tk.Menu(root, tearoff=0, bg=col['field'], fg=col['fg'], activebackground=col['sel'],
-                activeforeground=col['selfg'], disabledforeground=col['dim'], relief='flat',
-                borderwidth=6, activeborderwidth=4, font=UI.FONT)
-    name = C.folder_labels([folder])[0]
-    pad = lambda t: f'   {t}      '   # Tk menus have no padding option
-    m.add_command(label=pad(('★  ' if pinned else '') + name), state='disabled', font=UI.FONT_SECTION)
-    m.add_separator()
-    m.add_command(label=pad('Continue last conversation'),
-                  command=run(lambda: C.open_session_window(folder, resume=True)))
-    m.add_command(label=pad('New conversation'),
-                  command=run(lambda: C.open_session_window(folder, resume=False)))
-    m.add_separator()
-    m.add_command(label=pad('Unpin' if pinned else 'Pin to top'),
-                  command=run(lambda: C.set_pinned(folder, not pinned)))
-    m.bind('<Escape>', lambda e: root.destroy())
-
-    x, y = root.winfo_pointerxy()
-    m.tk_popup(x + 2, y + 2)
-    m.focus_set()
-
-    def _watch():   # the menu closes on its own when you click elsewhere
-        try:
-            if not m.winfo_ismapped():
-                root.destroy()
-                return
-        except tk.TclError:
-            return
-        root.after(250, _watch)
-    root.after(600, _watch)
+    f = ttk.Frame(root, padding=(18, 16, 18, 14))
+    f.pack(fill='both', expand=True)
+    ttk.Label(f, text=C.folder_labels([folder])[0], style='Title.TLabel').pack(anchor='w')
+    ttk.Label(f, text=C.short_path(folder), style='Dim.TLabel').pack(anchor='w')
+    ttk.Label(f, text=QUESTION).pack(anchor='w', pady=(12, 14))
+    row = ttk.Frame(f)
+    row.pack(anchor='e')
+    ttk.Button(row, text='New conversation', command=lambda: choose(False)).pack(side='left', padx=(0, 8))
+    cont = ttk.Button(row, text='Continue', default='active', style='Accent.TButton',
+                      command=lambda: choose(True))
+    cont.pack(side='left')
+    root.bind('<Return>', lambda e: choose(True))
+    root.bind('<KP_Enter>', lambda e: choose(True))
+    root.bind('<Escape>', lambda e: root.destroy())
+    UI.center(root)
+    root.attributes('-topmost', True)
+    root.after(300, lambda: root.attributes('-topmost', False))
+    root.lift()
+    root.focus_force()
+    cont.focus_set()
     root.mainloop()
+    return result[0]
+
+
+def folder_choice(folder):
+    """C → History → a folder: Continue (default, Enter) or New conversation."""
+    try:
+        resume = _gtk_choice(folder) if C.PLATFORM == 'Linux' else _tk_choice(folder)
+    except Exception:
+        resume = _tk_choice(folder)   # no GTK available
+    if resume is not None:
+        C.open_session_window(folder, resume=resume)
 
 
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == '--folder':
-        return folder_menu(sys.argv[2])
+        return folder_choice(sys.argv[2])
     if _already_open():
         return
     root = tk.Tk()
