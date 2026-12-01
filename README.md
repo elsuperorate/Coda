@@ -11,7 +11,9 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | Feature | Description |
 |---|---|
 | **Right-click → Call Coda** | Opens your coding agent in any folder from the file manager (Linux with GNOME Files, and Windows) |
-| **Launch Coda** | Folder picker from the tray icon to start a session anywhere |
+| **Recent & pinned folders** | Every folder you open is remembered; pin your favourites to the top. One click in the tray continues where you left off |
+| **Ctrl+Alt+C** | A keyboard-only folder list from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
+| **Continue the last conversation** | Opening a recent folder continues your agent's last conversation there (`claude --continue`, `codex resume --last`, …) |
 | **`coda` command** | Type `coda` in any terminal to start a session in that folder |
 | **Your agent, your login** | Claude Code, Codex, Cursor Agent, Gemini CLI or Aider: switch from the tray in one click |
 | **Session fill level** | The C icon fills green → yellow → red as coding sessions open (up to 10) |
@@ -43,16 +45,42 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 
 Coda never touches your agent's login: it just opens the agent, as published by its maker, in the folder you chose.
 
-Start a session in three ways:
+Start a session in four ways:
 
 - **Right-click any folder → Call Coda** in your file manager *(Linux and Windows; see the notes below)*
-- **C → Launch Coda** in the tray → pick a folder
+- **Ctrl+Alt+C** anywhere → your pinned and recent folders (or **C → Launch Coda**)
+- **C → a recent folder** in the tray menu: continues the last conversation there
 - From the terminal:
 
 ```bash
 cd ~/my-project
-coda
+coda        # new conversation
+coda -c     # continue the last conversation in this folder
 ```
+
+### The folder list (Ctrl+Alt+C)
+
+| Key | Does |
+|---|---|
+| type | filter the list |
+| ↑ ↓ | move |
+| **Enter** | continue the agent's last conversation in that folder |
+| **Ctrl+Enter** | start a new conversation there |
+| Ctrl+1 … 9 | continue in folder 1 … 9 |
+| **Ctrl+P** | pin / unpin: pinned folders stay at the top |
+| Delete | remove from the list |
+| Ctrl+O | browse for another folder |
+| Esc | close |
+
+If there is nothing to continue yet, Coda starts a new conversation. The shortcut can be turned off in Preferences → General. On macOS use **C → Launch Coda** (no global shortcut yet).
+
+| Agent | "Continue" runs |
+|---|---|
+| Claude Code | `claude --continue` |
+| Codex CLI | `codex resume --last` |
+| Cursor Agent | `cursor-agent resume` |
+| Gemini CLI | `gemini --resume latest` |
+| Aider | `aider --restore-chat-history` |
 
 > **Windows 11 note:** Call Coda is in the classic right-click menu: right-click a folder → **Show more options** → **Call Coda** (or Shift + right-click). The short Windows 11 menu only shows apps with a signed app package.
 >
@@ -129,7 +157,9 @@ Nothing is written to your shell config, and API keys are never placed on a comm
 
 ```bash
 coda                 # coding session in the current folder
+coda -c              # continue the last conversation in this folder
 coda open ~/project  # coding session in a new terminal window
+coda launch          # the folder list (same as Ctrl+Alt+C)
 coda doctor          # check the install, find leftovers or duplicate copies
 coda update          # update to the latest version
 coda uninstall       # remove Coda completely
@@ -165,7 +195,8 @@ Coda also ships as an agent skill (`skill/SKILL.md`; build the zip with `./make-
 Your desktop
 │
 ├── System tray  (C icon)
-│   ├── Launch Coda  ──────────────► folder picker → your coding agent
+│   ├── Launch Coda  ──────────────► pinned + recent folders (also Ctrl+Alt+C)
+│   ├── ★ Pinned / recent folders ──► continue the last conversation there
 │   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
 │   ├── Preferences  ──────────────► configure everything
 │   └── Quit  ─────────────────────► closes everything cleanly

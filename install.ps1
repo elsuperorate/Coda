@@ -105,7 +105,7 @@ if ($isAdmin) {
 
 # Stop a running Coda first (it is started again at the end).
 $running = Get-CimInstance Win32_Process |
-    Where-Object { $_.CommandLine -match 'coda-(tray|preferences)\.py' }
+    Where-Object { $_.CommandLine -match 'coda-(tray|preferences|launcher)\.py' }
 if ($running) {
     $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Gray 'Stopped the running Coda - it restarts at the end.'

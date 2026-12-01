@@ -9,6 +9,7 @@ import threading
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coda_common as C
+import coda_ui as UI
 
 PROVIDERS       = C.PROVIDERS
 PROVIDER_MODELS = C.PROVIDER_MODELS
@@ -31,53 +32,14 @@ def set_link(label, text, url=None):
     import webbrowser
     label.unbind('<Button-1>')
     if url:
-        label.config(text=text, foreground='#1a62c9', cursor='hand2', font=('', 9, 'underline'))
+        label.config(text=text, style='Link.TLabel', cursor='hand2')
         label.bind('<Button-1>', lambda e: webbrowser.open(url))
     else:
-        label.config(text=text, foreground='gray', cursor='', font=('', 9))
+        label.config(text=text, style='Dim.TLabel', cursor='')
 
 
 
-def apply_theme(root, setting='light'):
-    actual = setting
-    if setting == 'auto':
-        try:
-            r = subprocess.run(
-                ['gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme'],
-                capture_output=True, text=True, timeout=2)
-            actual = 'dark' if 'dark' in r.stdout.lower() else 'light'
-        except Exception:
-            actual = 'light'
-    style = ttk.Style(root)
-    style.theme_use('clam')
-    if actual == 'dark':
-        BG, BG2, BG3 = '#2b2b2b', '#3c3f41', '#525556'
-        FG, SEL      = '#c0c0c0', '#4472c4'
-        root.configure(bg=BG)
-        for k, v in [('*Background', BG), ('*Foreground', FG),
-                     ('*selectBackground', SEL), ('*selectForeground', FG),
-                     ('*insertBackground', FG), ('*Text.Background', BG2),
-                     ('*Listbox.Background', BG2), ('*Canvas.Background', BG)]:
-            root.option_add(k, v, 'interactive')
-        s, m = style.configure, style.map
-        s('.',                 background=BG,  foreground=FG)
-        s('TFrame',            background=BG)
-        s('TLabel',            background=BG,  foreground=FG)
-        s('TButton',           background=BG2, foreground=FG)
-        m('TButton',           background=[('active', BG3), ('pressed', BG)])
-        s('TEntry',            fieldbackground=BG2, foreground=FG, insertcolor=FG)
-        s('TCombobox',         fieldbackground=BG2, foreground=FG,
-                               selectbackground=SEL, arrowcolor=FG)
-        m('TCombobox',         fieldbackground=[('readonly', BG2)],
-                               foreground=[('readonly', FG)])
-        s('TNotebook',         background=BG)
-        s('TNotebook.Tab',     background=BG2, foreground=FG, padding=[8, 4])
-        m('TNotebook.Tab',     background=[('selected', BG3)])
-        s('TLabelframe',       background=BG,  bordercolor=BG3)
-        s('TLabelframe.Label', background=BG,  foreground=FG)
-        s('TSeparator',        background=BG3)
-        s('TScrollbar',        background=BG2, troughcolor=BG, arrowcolor=FG)
-        m('TScrollbar',        background=[('active', BG3)])
+STATUS_STYLE = {'gray': 'Dim.TLabel', 'green': 'Ok.TLabel', 'red': 'Error.TLabel'}
 
 load_config = C.load_config
 save_config = C.save_config
@@ -88,9 +50,9 @@ class PreferencesApp:
         self.root = root
         self.root.title("Coda — Preferences")
         self.root.resizable(True, True)
-        self.root.geometry("560x560")
         self.cfg = load_config()
-        apply_theme(root, self.cfg.get('theme', 'light'))
+        self.col = UI.apply(root, self.cfg.get('theme', 'light'))
+        UI.set_icon(root)
         self._build_ui()
         self._load_values()
         self.root.after(50, self._fit_window)
@@ -110,13 +72,15 @@ class PreferencesApp:
 
     def _build_ui(self):
         # Pack button bar first so it's always anchored to the bottom
-        btn_frame = tk.Frame(self.root)
-        btn_frame.pack(side='bottom', fill='x', padx=10, pady=(10, 10))
-        ttk.Button(btn_frame, text='Save', command=self._save, width=14).pack(side='right')
+        btn_frame = ttk.Frame(self.root)
+        btn_frame.pack(side='bottom', fill='x', padx=UI.PAD, pady=(10, 12))
+        ttk.Button(btn_frame, text='Save', command=self._save, style='Accent.TButton',
+                   width=12).pack(side='right')
         ttk.Button(btn_frame, text='Cancel', command=self.root.destroy, width=10).pack(side='right', padx=6)
 
+        UI.header(self.root, 'Preferences', f'Coda {C.VERSION}')
         nb = ttk.Notebook(self.root)
-        nb.pack(fill='both', expand=True, padx=10, pady=(10, 0))
+        nb.pack(fill='both', expand=True, padx=UI.PAD, pady=(4, 0))
 
         self.tab_ai    = ttk.Frame(nb, padding=16)
         self.tab_gen   = ttk.Frame(nb, padding=16)
@@ -131,9 +95,9 @@ class PreferencesApp:
     def _build_ai_tab(self):
         f = self.tab_ai
 
-        ttk.Label(f, text="Coding agent", font=('', 11, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 6))
+        ttk.Label(f, text="Coding agent", style='Section.TLabel').grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 6))
         ttk.Label(f, text="Opens when you right-click a folder → Call Coda, or run 'coda'.",
-                  foreground='gray', font=('', 9)).grid(row=1, column=0, columnspan=2, sticky='w', pady=(0, 8))
+                  style='Dim.TLabel').grid(row=1, column=0, columnspan=2, sticky='w', pady=(0, 8))
 
         ttk.Label(f, text="Agent:").grid(row=2, column=0, sticky='w', pady=4)
         self.var_engine = tk.StringVar()
@@ -142,7 +106,7 @@ class PreferencesApp:
                                       values=list(self._engine_labels))
         self.cb_engine.grid(row=2, column=1, sticky='ew', pady=4)
         self.cb_engine.bind('<<ComboboxSelected>>', self._on_engine_change)
-        self.lbl_engine_status = ttk.Label(f, text="", foreground='gray', font=('', 9), wraplength=440, justify='left')
+        self.lbl_engine_status = ttk.Label(f, text="", style='Dim.TLabel', wraplength=440, justify='left')
         self.lbl_engine_status.grid(row=3, column=0, columnspan=2, sticky='w', pady=(0, 8))
 
         # Aider-only settings (other agents handle their own login and model)
@@ -173,7 +137,7 @@ class PreferencesApp:
         self.ent_key = ttk.Entry(a, textvariable=self.var_key, show='*', width=30)
         self.ent_key.grid(row=4, column=1, sticky='ew', pady=4)
 
-        self.lbl_key_help = ttk.Label(a, text="", foreground='gray', font=('', 9))
+        self.lbl_key_help = ttk.Label(a, text="", style='Dim.TLabel')
         self.lbl_key_help.grid(row=5, column=0, columnspan=2, sticky='w', pady=(0, 6))
         a.columnconfigure(1, weight=1)
         f.columnconfigure(1, weight=1)
@@ -187,7 +151,7 @@ class PreferencesApp:
             self.aider_box.grid()
         else:
             self.aider_box.grid_remove()
-        self.lbl_engine_status.config(text="Checking…", foreground='gray')
+        self.lbl_engine_status.config(text="Checking…", style='Dim.TLabel')
 
         def _check():
             exe = C.find_engine(key)
@@ -197,7 +161,7 @@ class PreferencesApp:
                 msg, color = f"✓ Found at {exe}.{extra}", 'green'
             else:
                 msg, color = f"✗ {info['label']} is not installed — get it at {info['url']}", 'red'
-            self.root.after(0, lambda: self.lbl_engine_status.config(text=msg, foreground=color))
+            self.root.after(0, lambda: self.lbl_engine_status.config(text=msg, style=STATUS_STYLE[color]))
         threading.Thread(target=_check, daemon=True).start()
 
     def _on_provider_change(self, event=None):
@@ -227,45 +191,60 @@ class PreferencesApp:
     def _build_general_tab(self):
         f = self.tab_gen
 
-        ttk.Label(f, text="General Settings", font=('', 11, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w', pady=(0,10))
+        ttk.Label(f, text="General Settings", style='Section.TLabel').grid(row=0, column=0, columnspan=2, sticky='w', pady=(0,10))
 
         ttk.Label(f, text="Terminal command:").grid(row=2, column=0, sticky='w', pady=4)
-        ttk.Label(f, text="coda", font=('TkFixedFont', 10, 'bold')).grid(row=2, column=1, sticky='w', pady=4)
+        ttk.Label(f, text="coda", style='Mono.TLabel').grid(row=2, column=1, sticky='w', pady=4)
         ttk.Label(f, text="Run 'coda' in any project folder to start a coding session.",
-                  foreground='gray', font=('', 9)).grid(row=3, column=0, columnspan=2, sticky='w')
+                  style='Dim.TLabel').grid(row=3, column=0, columnspan=2, sticky='w')
 
         ttk.Label(f, text="Theme:").grid(row=4, column=0, sticky='w', pady=10)
         self.var_theme = tk.StringVar()
         ttk.Combobox(f, textvariable=self.var_theme, values=['Light', 'Dark', 'Auto'],
                      state='readonly', width=14).grid(row=4, column=1, sticky='w', pady=10)
-        ttk.Label(f, text="Restart Coda to apply a theme change", foreground='gray', font=('', 9)).grid(
+        ttk.Label(f, text="Restart Coda to apply a theme change", style='Dim.TLabel').grid(
             row=5, column=0, columnspan=2, sticky='w')
 
-        ttk.Separator(f).grid(row=6, column=0, columnspan=2, sticky='ew', pady=16)
+        ttk.Label(f, text="Shortcut:").grid(row=6, column=0, sticky='w', pady=(14, 4))
+        self.var_hotkey = tk.BooleanVar()
+        self.chk_hotkey = ttk.Checkbutton(f, text=f"{C.HOTKEY_LABEL} opens your pinned and recent folders",
+                                          variable=self.var_hotkey)
+        self.chk_hotkey.grid(row=6, column=1, sticky='w', pady=(14, 4))
+        hint = "Then: ↑↓ to move, Enter to continue, Ctrl+Enter for a new chat, Ctrl+P to pin."
+        if C.PLATFORM == 'Darwin':
+            hint = "Not available on macOS yet: use C → Launch Coda."
+            self.chk_hotkey.config(state='disabled')
+        elif C.PLATFORM == 'Linux' and not C.gnome_hotkey_supported():
+            hint = "Needs GNOME. Use C → Launch Coda, or bind 'coda launch' to a key yourself."
+            self.chk_hotkey.config(state='disabled')
+        ttk.Label(f, text=hint, style='Dim.TLabel').grid(
+            row=7, column=0, columnspan=2, sticky='w')
 
-        ttk.Label(f, text="Update", font=('', 11, 'bold')).grid(row=7, column=0, columnspan=2, sticky='w', pady=(0, 6))
-        upd_row = tk.Frame(f)
-        upd_row.grid(row=8, column=0, columnspan=2, sticky='w')
+        ttk.Separator(f).grid(row=9, column=0, columnspan=2, sticky='ew', pady=16)
+
+        ttk.Label(f, text="Update", style='Section.TLabel').grid(row=10, column=0, columnspan=2, sticky='w', pady=(0, 6))
+        upd_row = ttk.Frame(f)
+        upd_row.grid(row=11, column=0, columnspan=2, sticky='w')
         self._update_btn = ttk.Button(upd_row, text='Update Coda', command=self._update_coda, width=16)
         self._update_btn.pack(side='left')
-        self._update_status = ttk.Label(upd_row, text='', foreground='gray', font=('', 9))
+        self._update_status = ttk.Label(upd_row, text='', style='Dim.TLabel')
         self._update_status.pack(side='left', padx=10)
         ttk.Label(f, text="Downloads the latest version from GitHub and restarts.",
-                  foreground='gray', font=('', 8)).grid(row=9, column=0, columnspan=2, sticky='w', pady=(4, 0))
+                  style='Dim.TLabel').grid(row=12, column=0, columnspan=2, sticky='w', pady=(4, 0))
 
-        ttk.Separator(f).grid(row=10, column=0, columnspan=2, sticky='ew', pady=16)
+        ttk.Separator(f).grid(row=13, column=0, columnspan=2, sticky='ew', pady=16)
 
-        ttk.Label(f, text="Uninstall", font=('', 11, 'bold')).grid(row=11, column=0, columnspan=2, sticky='w', pady=(0, 6))
+        ttk.Label(f, text="Uninstall", style='Section.TLabel').grid(row=14, column=0, columnspan=2, sticky='w', pady=(0, 6))
         ttk.Button(f, text='🗑  Uninstall Coda', command=self._uninstall,
-                   width=20).grid(row=12, column=0, sticky='w')
+                   width=20).grid(row=15, column=0, sticky='w')
         ttk.Label(f, text="Removes Coda, its settings and its shortcuts.",
-                  foreground='gray', font=('', 8)).grid(row=13, column=0, columnspan=2, sticky='w', pady=(4, 0))
+                  style='Dim.TLabel').grid(row=16, column=0, columnspan=2, sticky='w', pady=(4, 0))
 
         f.columnconfigure(1, weight=1)
 
     def _update_coda(self):
         self._update_btn.config(state='disabled')
-        self._update_status.config(text='Checking for updates…', foreground='gray')
+        self._update_status.config(text='Checking for updates…', style='Dim.TLabel')
         threading.Thread(target=self._do_update, daemon=True).start()
 
     def _coda(self, *args):
@@ -273,7 +252,7 @@ class PreferencesApp:
 
     def _do_update(self):
         def _ui(text, color):
-            self.root.after(0, lambda: self._update_status.config(text=text, foreground=color))
+            self.root.after(0, lambda: self._update_status.config(text=text, style=STATUS_STYLE[color]))
             self.root.after(0, lambda: self._update_btn.config(state='normal'))
         try:
             r = subprocess.run(self._coda('update', '--no-restart'),
@@ -334,6 +313,7 @@ class PreferencesApp:
         self.var_model.set(c.get('model', ''))
 
         self.var_theme.set(c.get('theme', 'light').capitalize())
+        self.var_hotkey.set(bool(c.get('hotkey', True)))
 
     # ── Save ──────────────────────────────────────────
     def _save(self):
@@ -344,7 +324,10 @@ class PreferencesApp:
             "model":             self.var_model.get().strip(),
             "api_key":           self.var_key.get().strip(),
             "theme":             self.var_theme.get().lower(),
+            "hotkey":            bool(self.var_hotkey.get()),
         })
+        if C.PLATFORM == 'Linux' and C.gnome_hotkey_supported():
+            C.set_gnome_hotkey(self.cfg['hotkey'])   # Windows: the tray picks it up on restart
 
         save_config(self.cfg)
 

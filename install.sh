@@ -86,7 +86,7 @@ command -v curl    >/dev/null || die "curl is required."
 
 # Stop any running Coda (from any location) so files can be replaced safely.
 CODA_GUI_PIDS=""
-for pid in $(pgrep -f 'coda-(tray|email|preferences)\.py' 2>/dev/null); do
+for pid in $(pgrep -f 'coda-(tray|email|preferences|launcher)\.py' 2>/dev/null); do
     # Only Python processes: never a shell or editor that mentions the file.
     case "$(ps -o comm= -p "$pid" 2>/dev/null)" in *ython*) CODA_GUI_PIDS="$CODA_GUI_PIDS $pid" ;; esac
 done

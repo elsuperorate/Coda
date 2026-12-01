@@ -41,7 +41,8 @@ powershell -ExecutionPolicy Bypass -File "<this skill's folder>\app\install.ps1"
 
 After installing, tell the user:
 - Right-click any folder in Files → **Call Coda**. The menu item only appears while the C icon is in the tray.
-- `coda` in any terminal starts a session in that folder.
+- **Ctrl+Alt+C** (Linux with GNOME, Windows) opens their pinned and recent folders: Enter continues the last conversation there, Ctrl+Enter starts a new one, Ctrl+P pins a folder to the top.
+- `coda` in any terminal starts a session in that folder; `coda -c` continues the last conversation.
 - C icon → **Coding Agent** switches which agent opens.
 
 ## Switching the agent
@@ -57,6 +58,8 @@ coda code --engine codex /path/to/folder
 | Command | What it does |
 |---|---|
 | `coda` / `coda code [folder]` | start a session with the agent in this terminal |
+| `coda -c` | continue the agent's last conversation in this folder |
+| `coda launch` | the pinned/recent folder list (same as Ctrl+Alt+C) |
 | `coda open <folder>` | open a new terminal window with the agent in that folder |
 | `coda tray` / `coda prefs` | start the tray icon / Preferences |
 | `coda doctor` | show what is installed where and find problems |
@@ -71,6 +74,7 @@ coda code --engine codex /path/to/folder
   - Run `coda integrate`, which reinstalls the menu entry and restarts Files.
   - On Ubuntu the `python3-nautilus` package must be installed.
   - On Windows 11 it is under right-click → **Show more options**. On Windows, Call Coda works even when the tray icon isn't running.
+- **Ctrl+Alt+C does nothing:** check Preferences → General → Shortcut, then run `coda integrate` (Linux: needs GNOME; Windows: the C icon must be running).
 - **A terminal opens and says the agent isn't installed:** install that agent, or pick another one in Preferences.
 - **Aider says an API key is missing:** the user adds it in Preferences → Call Coda. Never ask for keys in chat.
 

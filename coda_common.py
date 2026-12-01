@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.1.3'
+VERSION  = '2.2.0'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -47,6 +47,7 @@ CONFIG_FILE = os.path.join(CONFIG_DIR, 'config.json')
 LEGACY_CONFIG_FILES = [os.path.join(CONFIG_DIR, n) for n in
                        ('email.conf', 'contacts.json', 'window.json')]
 INSTALL_FILE = os.path.join(DATA_DIR, 'install.json')
+HISTORY_FILE = os.path.join(CONFIG_DIR, 'history.json')   # recent + pinned folders
 MANAGED_APP_DIR = os.path.join(DATA_DIR, 'app')
 VENV_DIR    = os.path.join(DATA_DIR, 'venv')
 AIDER_ENV   = os.path.join(DATA_DIR, 'aider-env')
@@ -69,11 +70,16 @@ PROVIDER_ENV = {'Gemini': 'GEMINI_API_KEY', 'OpenAI': 'OPENAI_API_KEY', 'Claude'
 # Which coding agent "Call Coda" opens. Everything except aider brings its
 # own login and model choice, so Coda only passes the folder.
 ENGINES = {
-    'claude':       {'label': 'Claude Code',  'cmd': 'claude',       'url': 'https://claude.com/claude-code'},
-    'codex':        {'label': 'Codex CLI',    'cmd': 'codex',        'url': 'https://github.com/openai/codex'},
-    'cursor-agent': {'label': 'Cursor Agent', 'cmd': 'cursor-agent', 'url': 'https://cursor.com/cli'},
-    'gemini':       {'label': 'Gemini CLI',   'cmd': 'gemini',       'url': 'https://github.com/google-gemini/gemini-cli'},
-    'aider':        {'label': 'Aider',        'cmd': 'aider',        'url': 'https://aider.chat'},
+    'claude':       {'label': 'Claude Code',  'cmd': 'claude',       'url': 'https://claude.com/claude-code',
+                     'continue': ['--continue']},
+    'codex':        {'label': 'Codex CLI',    'cmd': 'codex',        'url': 'https://github.com/openai/codex',
+                     'continue': ['resume', '--last']},
+    'cursor-agent': {'label': 'Cursor Agent', 'cmd': 'cursor-agent', 'url': 'https://cursor.com/cli',
+                     'continue': ['resume']},
+    'gemini':       {'label': 'Gemini CLI',   'cmd': 'gemini',       'url': 'https://github.com/google-gemini/gemini-cli',
+                     'continue': ['--resume', 'latest']},
+    'aider':        {'label': 'Aider',        'cmd': 'aider',        'url': 'https://aider.chat',
+                     'continue': ['--restore-chat-history']},
 }
 
 DEFAULT_CONFIG = {
@@ -83,7 +89,11 @@ DEFAULT_CONFIG = {
     'model':            '',
     'api_key':          '',
     'theme':            'light',
+    'hotkey':           True,      # Ctrl+Alt+C opens the folder list
 }
+
+HOTKEY_LABEL = 'Ctrl+Alt+C'
+RECENT_MAX = 15
 
 # Settings from the Email Agent (removed in 2.0). Dropped from config.json on
 # the next save, so no mail password is left behind on disk.
@@ -314,6 +324,161 @@ def read_tray_pid():
         return None
 
 
+# ── Recent and pinned folders ─────────────────────────────────────────
+def _norm(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def load_history():
+    try:
+        with open(HISTORY_FILE, encoding='utf-8') as f:
+            h = json.load(f)
+        return {'pinned': [p for p in h.get('pinned', []) if isinstance(p, str)],
+                'recent': [p for p in h.get('recent', []) if isinstance(p, str)]}
+    except (OSError, ValueError, AttributeError):
+        return {'pinned': [], 'recent': []}
+
+
+def save_history(h):
+    ensure_private_dir(CONFIG_DIR)
+    tmp = f'{HISTORY_FILE}.{os.getpid()}.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(h, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, HISTORY_FILE)
+
+
+def _without(paths, folder):
+    n = _norm(folder)
+    return [p for p in paths if _norm(p) != n]
+
+
+def add_recent(folder):
+    """Remember a folder a session was opened in (newest first)."""
+    folder = os.path.abspath(folder)
+    h = load_history()
+    h['recent'] = ([folder] + _without(h['recent'], folder))[:RECENT_MAX]
+    save_history(h)
+
+
+def is_pinned(folder, h=None):
+    h = h or load_history()
+    return any(_norm(p) == _norm(folder) for p in h['pinned'])
+
+
+def set_pinned(folder, pinned):
+    folder = os.path.abspath(folder)
+    h = load_history()
+    h['pinned'] = _without(h['pinned'], folder) + ([folder] if pinned else [])
+    if not pinned:   # keep it in the recent list so it doesn't just vanish
+        h['recent'] = ([folder] + _without(h['recent'], folder))[:RECENT_MAX]
+    save_history(h)
+
+
+def forget_folder(folder):
+    h = load_history()
+    h['pinned'] = _without(h['pinned'], folder)
+    h['recent'] = _without(h['recent'], folder)
+    save_history(h)
+
+
+def clear_recent():
+    h = load_history()
+    h['recent'] = []
+    save_history(h)
+
+
+def history_entries(limit=None):
+    """[(folder, pinned)]: pinned first (in the order they were pinned), then
+    recent ones, newest first. Folders that no longer exist are left out."""
+    h = load_history()
+    out, seen = [], set()
+    for pinned, paths in ((True, h['pinned']), (False, h['recent'])):
+        for p in paths:
+            if _norm(p) in seen or not os.path.isdir(p):
+                continue
+            seen.add(_norm(p))
+            out.append((p, pinned))
+    return out[:limit] if limit else out
+
+
+def folder_labels(folders):
+    """Short names for menus: the folder name, plus its parent when two share it."""
+    names = [os.path.basename(f.rstrip('\\/')) or f for f in folders]
+    out = []
+    for f, n in zip(folders, names):
+        if names.count(n) > 1:
+            parent = os.path.basename(os.path.dirname(f.rstrip('\\/')))
+            n = f'{n}  ({parent})' if parent else n
+        out.append(n)
+    return out
+
+
+def short_path(path):
+    if path == HOME or path.startswith(HOME + os.sep):
+        return '~' + path[len(HOME):]
+    return path
+
+
+# ── Keyboard shortcut (Linux, GNOME) ──────────────────────────────────
+# Windows: the tray registers Ctrl+Alt+C itself (RegisterHotKey).
+_KB_LIST_SCHEMA = 'org.gnome.settings-daemon.plugins.media-keys'
+_KB_SCHEMA = 'org.gnome.settings-daemon.plugins.media-keys.custom-keybinding'
+_KB_PATH = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/coda/'
+
+
+def _gsettings(*args):
+    try:
+        r = subprocess.run(['gsettings', *args], capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _kb_list():
+    import ast
+    raw = _gsettings('get', _KB_LIST_SCHEMA, 'custom-keybindings')
+    if raw is None:
+        return None
+    raw = raw.replace('@as ', '')
+    try:
+        return list(ast.literal_eval(raw))
+    except (ValueError, SyntaxError):
+        return None
+
+
+def gnome_hotkey_supported():
+    return PLATFORM == 'Linux' and _kb_list() is not None
+
+
+def set_gnome_hotkey(enabled):
+    """Add or remove Coda's Ctrl+Alt+C in GNOME's custom shortcuts.
+    Returns True if the shortcut is now in the wanted state."""
+    paths = _kb_list()
+    if paths is None:
+        return False
+    if enabled:
+        rel = f'{_KB_SCHEMA}:{_KB_PATH}'
+        cmd = f'"{BIN_LAUNCHER}" launch' if ' ' in BIN_LAUNCHER else f'{BIN_LAUNCHER} launch'
+        gv = lambda v: "'" + v.replace('\\', '\\\\').replace("'", "\\'") + "'"   # GVariant string
+        ok = all(_gsettings('set', rel, k, gv(v)) is not None for k, v in
+                 (('name', 'Coda'), ('command', cmd), ('binding', '<Control><Alt>c')))
+        if _KB_PATH not in paths:
+            paths.append(_KB_PATH)
+            ok = _gsettings('set', _KB_LIST_SCHEMA, 'custom-keybindings', str(paths)) is not None and ok
+        return ok
+    if _KB_PATH in paths:
+        paths.remove(_KB_PATH)
+        _gsettings('set', _KB_LIST_SCHEMA, 'custom-keybindings', str(paths))
+    for k in ('name', 'command', 'binding'):
+        _gsettings('reset', f'{_KB_SCHEMA}:{_KB_PATH}', k)
+    return True
+
+
+def gnome_hotkey_installed():
+    paths = _kb_list()
+    return bool(paths) and _KB_PATH in paths
+
+
 # ── Coding sessions (aider) ───────────────────────────────────────────
 def find_aider(cfg=None):
     cfg = cfg or load_config()
@@ -433,11 +598,12 @@ def live_sessions():
     return alive
 
 
-def open_session_window(folder):
-    """Open a new terminal window running a Coda coding session in `folder`."""
+def open_session_window(folder, resume=False):
+    """Open a new terminal window running a Coda coding session in `folder`.
+    resume=True continues the agent's last conversation in that folder."""
     folder = os.path.abspath(os.path.expanduser(folder))
     title = f'Coda · {session_label(load_config())}'
-    argv = coda_command() + ['code', '--keep-open', folder]
+    argv = coda_command() + ['code', '--keep-open'] + (['--continue'] if resume else []) + [folder]
     if WINDOWS:
         wt = shutil.which('wt') or shutil.which('wt.exe')
         if wt:   # Windows Terminal, when installed (standard on Windows 11)

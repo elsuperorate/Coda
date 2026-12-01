@@ -82,7 +82,7 @@ def remove_path(path):
 
 
 # ── Processes ─────────────────────────────────────────────────────────
-GUI_PATTERN = r'coda-(tray|email|preferences)\.py'
+GUI_PATTERN = r'coda-(tray|email|preferences|launcher)\.py'
 
 
 def coda_pids():
@@ -172,6 +172,10 @@ def cmd_code(args):
     else:
         sys.stdout.write(f'\033]0;{title}\007')
         sys.stdout.flush()
+    try:
+        C.add_recent(folder)   # for the folder list (Ctrl+Alt+C) and the tray menu
+    except Exception:
+        pass
     # The marker only feeds the session count on the C icon: never let it
     # stop the agent from opening.
     marker = os.path.join(C.MARKER_DIR, f'term_{os.getpid()}_{int(time.time())}')
@@ -201,8 +205,16 @@ def cmd_code(args):
             signal.signal(getattr(signal, name), _forward)
     signal.signal(signal.SIGINT, signal.SIG_IGN)   # the agent handles Ctrl-C itself
     try:
-        child = subprocess.Popen([exe] + extra_args, cwd=folder, env=env)
+        resume = C.ENGINES[engine].get('continue', []) if args.resume else []
+        started = time.time()
+        child = subprocess.Popen([exe] + resume + extra_args, cwd=folder, env=env)
         child.wait()
+        # Nothing to continue in this folder yet? Agents then exit at once with
+        # an error: start a fresh conversation instead.
+        if resume and child.returncode != 0 and time.time() - started < 8:
+            print('\ncoda: no earlier conversation to continue here, starting a new one…\n', flush=True)
+            child = subprocess.Popen([exe] + extra_args, cwd=folder, env=env)
+            child.wait()
     finally:
         _cleanup()
     if args.keep_open:
@@ -229,7 +241,7 @@ def _fail(args, msg):
 
 
 def cmd_open(args):
-    C.open_session_window(args.folder or os.getcwd())
+    C.open_session_window(args.folder or os.getcwd(), resume=args.resume)
 
 
 def _write(path, text, mode=0o644):
@@ -388,6 +400,10 @@ def cmd_integrate(args):
         say('  ✓  right-click "Call Coda" in Files')
         subprocess.run(['update-desktop-database', ex('~/.local/share/applications')],
                        capture_output=True)
+        if C.gnome_hotkey_supported():
+            want = bool(C.load_config().get('hotkey', True))
+            if C.set_gnome_hotkey(want) and want:
+                say(f'  ✓  keyboard shortcut {C.HOTKEY_LABEL} opens the folder list')
     else:
         plist = ex('~/Library/LaunchAgents/com.coda.plist')
         _write(plist, f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -579,6 +595,8 @@ def cmd_uninstall(args):
             say(f'  ✓  removed {p}')
     if C.PLATFORM == 'Linux':
         subprocess.run(['nautilus', '-q'], capture_output=True)
+        if C.gnome_hotkey_installed() and C.set_gnome_hotkey(False):
+            say(f'  ✓  removed the {C.HOTKEY_LABEL} keyboard shortcut')
     for r in strip_shell_aliases():
         say(f'  ✓  cleaned {r}')
     try:
@@ -641,12 +659,19 @@ def main():
     p.add_argument('folder', nargs='?')
     p.add_argument('--engine', help='coding agent for this session: ' + ', '.join(C.ENGINES))
     p.add_argument('--keep-open', action='store_true', help=argparse.SUPPRESS)
+    p.add_argument('-c', '--continue', dest='resume', action='store_true',
+                   help="continue the agent's last conversation in this folder")
     p.set_defaults(fn=cmd_code)
     p = sub.add_parser('open', help='coding session in a new terminal window')
     p.add_argument('folder', nargs='?')
+    p.add_argument('-c', '--continue', dest='resume', action='store_true',
+                   help="continue the agent's last conversation in that folder")
     p.set_defaults(fn=cmd_open)
-    for name, script in (('tray', 'coda-tray.py'), ('prefs', 'coda-preferences.py')):
-        sub.add_parser(name, help=f'start {script}').set_defaults(fn=lambda a, s=script: spawn_gui(s))
+    for name, script, text in (('tray', 'coda-tray.py', 'start the tray icon'),
+                               ('prefs', 'coda-preferences.py', 'open Preferences'),
+                               ('launch', 'coda-launcher.py',
+                                'pinned and recent folders (same as Ctrl+Alt+C)')):
+        sub.add_parser(name, help=text).set_defaults(fn=lambda a, s=script: spawn_gui(s))
     p = sub.add_parser('integrate', help='create launcher, autostart and right-click menu')
     p.add_argument('--yes', action='store_true')
     p.add_argument('--no-autostart', action='store_true')
@@ -662,7 +687,10 @@ def main():
     p.add_argument('--keep-config', action='store_true')
     p.set_defaults(fn=cmd_uninstall)
     sub.add_parser('version').set_defaults(fn=lambda a: say(f'Coda {C.VERSION}'))
-    args = ap.parse_args()
+    argv = sys.argv[1:]
+    if argv and argv[0] in ('-c', '--continue'):   # `coda -c` = continue right here
+        argv = ['code'] + argv
+    args = ap.parse_args(argv)
     if not args.cmd:
         args = ap.parse_args(['code'])
     args.fn(args)

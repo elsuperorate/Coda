@@ -264,9 +264,16 @@ def show_splash():
     GLib.timeout_add(INTERVAL, tick)
     Gtk.main()
 
+def _history_mtime():
+    try:
+        return os.path.getmtime(C.HISTORY_FILE)
+    except OSError:
+        return None
+
 # --- Badge monitor: updates icon every 3 s ---
 def start_badge_monitor(icon):
     last = [0]
+    seen = [_history_mtime()]
     def _loop():
         while True:
             time.sleep(3)
@@ -274,45 +281,63 @@ def start_badge_monitor(icon):
             if count != last[0]:
                 last[0] = count
                 icon.icon = create_icon(count)
+            m = _history_mtime()
+            if m != seen[0]:   # a folder was opened by right-click or `coda`
+                seen[0] = m
+                try:
+                    icon.menu = build_menu()
+                except Exception:
+                    pass
     threading.Thread(target=_loop, daemon=True).start()
 
-# --- Launch Coda coding assistant (unlimited instances, counted) ---
+# --- Launch Coda: the folder list (pinned + recent, keyboard driven) ---
 def launch_coda(icon=None, query=None):
-    def _pick_and_launch():
+    try:
+        C.detached_popen([C.python_bin(gui=True), os.path.join(C.CODE_DIR, 'coda-launcher.py')])
+    except Exception as e:
+        show_notification("Coda Error", str(e))
+
+
+def make_open_folder_fn(folder):
+    def _open(icon, query):
         try:
-            if PLATFORM == 'Darwin':
-                # filedialog calls NSOpenPanel which must run on the main thread;
-                # osascript runs in its own process so there are no thread restrictions
-                r = subprocess.run(
-                    ['osascript', '-e',
-                     'set f to choose folder with prompt "Choose your project folder:"\n'
-                     'return POSIX path of f'],
-                    capture_output=True, text=True
-                )
-                if r.returncode != 0:
-                    return
-                folder = r.stdout.strip().rstrip('/')
-            else:
-                import tkinter as tk
-                from tkinter import filedialog, ttk
-                root = tk.Tk()
-                root.withdraw()
-                ttk.Style(root).theme_use('clam')
-                folder = filedialog.askdirectory(
-                    title="Coda — Choose your project folder",
-                    initialdir=os.path.expanduser('~/'),
-                    parent=root,
-                )
-                root.destroy()
-            if not folder:
-                return
-            C.open_session_window(folder)
-            time.sleep(1)
-            if icon:
-                icon.icon = create_icon(get_terminal_count())
+            C.open_session_window(folder, resume=True)   # continue the last conversation
         except Exception as e:
             show_notification("Coda Error", str(e))
-    threading.Thread(target=_pick_and_launch, daemon=True).start()
+    return _open
+
+
+def make_toggle_pin_fn(folder):
+    def _toggle(icon, query):
+        C.set_pinned(folder, not C.is_pinned(folder))
+        icon.menu = build_menu()
+    return _toggle
+
+
+def clear_recent(icon, query):
+    C.clear_recent()
+    icon.menu = build_menu()
+
+
+def _menu_text(text):
+    """Windows menus read & as a keyboard accelerator: show it literally."""
+    return text.replace('&', '&&') if C.WINDOWS else text
+
+
+TRAY_FOLDERS = 8   # how many pinned + recent folders the menu shows
+
+def folder_items():
+    entries = C.history_entries(limit=TRAY_FOLDERS)
+    if not entries:
+        return []
+    labels = C.folder_labels([f for f, _ in entries])
+    opens = [item(_menu_text(('★  ' if pinned else '      ') + name), make_open_folder_fn(f))
+             for (f, pinned), name in zip(entries, labels)]
+    pins = [item(_menu_text(name), make_toggle_pin_fn(f), checked=lambda i, f=f: C.is_pinned(f))
+            for (f, _), name in zip(entries, labels)]
+    manage = Menu(*pins, Menu.SEPARATOR, item('Clear recent folders', clear_recent))
+    return [Menu.SEPARATOR, *opens, item('Pin to top', manage)]
+
 
 # --- Launch Preferences (single instance) ---
 _prefs_proc = None
@@ -387,8 +412,10 @@ def build_menu():
         _provider_item('🟢  OpenAI', 'OpenAI'),
         _provider_item('🟠  Claude', 'Claude'),
     )
+    hotkey = f'      {C.HOTKEY_LABEL}' if cfg.get('hotkey', True) and PLATFORM != 'Darwin' else ''
     entries = [
-        item('Launch Coda', launch_coda),
+        item('Launch Coda' + hotkey, launch_coda, default=True),
+        *folder_items(),
         Menu.SEPARATOR,
         item(f'Agent: {C.session_label(cfg)}', None, enabled=False),
         item('Coding Agent', engine_menu),
@@ -451,6 +478,24 @@ def _ensure_ollama_mac():
     if exe:
         C.detached_popen([exe, 'serve'])
 
+# --- Windows: Ctrl+Alt+C opens the folder list ---
+def start_windows_hotkey():
+    """RegisterHotKey needs its own thread with a message loop."""
+    def _loop():
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, WM_HOTKEY = 0x1, 0x2, 0x4000, 0x0312
+        if not user32.RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord('C')):
+            show_notification("Coda", f"{C.HOTKEY_LABEL} is already used by another program, "
+                                      "so it won't open Coda's folder list.")
+            return
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == WM_HOTKEY:
+                launch_coda()
+    threading.Thread(target=_loop, daemon=True).start()
+
 # --- Main ---
 def main():
     if is_already_running():
@@ -487,6 +532,8 @@ def main():
                 and get_active_provider() == 'Ollama (local)':
             threading.Thread(target=_ensure_ollama_mac, daemon=True).start()
         start_badge_monitor(ic)
+        if C.WINDOWS and cfg.get('hotkey', True):
+            start_windows_hotkey()
 
     icon.run(setup)
 
