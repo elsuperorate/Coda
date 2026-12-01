@@ -298,10 +298,10 @@ def launch_coda(icon=None, query=None):
         show_notification("Coda Error", str(e))
 
 
-def make_open_folder_fn(folder):
+def make_open_folder_fn(folder, resume=True):
     def _open(icon, query):
         try:
-            C.open_session_window(folder, resume=True)   # continue the last conversation
+            C.open_session_window(folder, resume=resume)
         except Exception as e:
             show_notification("Coda Error", str(e))
     return _open
@@ -327,18 +327,21 @@ def _menu_text(text):
 TRAY_FOLDERS = 10   # how many pinned + recent folders the History menu shows
 
 def history_menu():
-    """C → History ▸ : pinned folders (★) first, then recent ones. A click
-    continues the last conversation in that folder."""
+    """C → History ▸ : pinned folders (★) first, then recent ones. Each folder
+    has its own small menu: Continue / New conversation / Pin."""
     entries = C.history_entries(limit=TRAY_FOLDERS)
     if not entries:
         return item('History', Menu(item('No recent folders yet', None, enabled=False)))
     labels = C.folder_labels([f for f, _ in entries])
-    opens = [item(_menu_text(('★  ' if pinned else '      ') + name), make_open_folder_fn(f))
-             for (f, pinned), name in zip(entries, labels)]
-    pins = [item(_menu_text(name), make_toggle_pin_fn(f), checked=lambda i, f=f: C.is_pinned(f))
-            for (f, _), name in zip(entries, labels)]
-    return item('History', Menu(*opens, Menu.SEPARATOR,
-                                item('Pin to top', Menu(*pins)),
+    folders = [
+        item(_menu_text(('★  ' if pinned else '      ') + name), Menu(
+            item('Continue last conversation', make_open_folder_fn(f, resume=True), default=True),
+            item('New conversation', make_open_folder_fn(f, resume=False)),
+            Menu.SEPARATOR,
+            item('Unpin' if pinned else 'Pin to top', make_toggle_pin_fn(f)),
+        ))
+        for (f, pinned), name in zip(entries, labels)]
+    return item('History', Menu(*folders, Menu.SEPARATOR,
                                 item('Clear recent folders', clear_recent)))
 
 
