@@ -21,17 +21,21 @@ Run `coda doctor`.
 
 ## Install
 
-Ask the user which coding agent Call Coda should open. Suggest the one you're running in: `claude`, `codex`, `cursor-agent` or `gemini`. Then run:
+Ask the user which coding agent Call Coda should open. Suggest the one you're running in: `claude`, `codex`, `cursor-agent` or `gemini`.
+
+The installer needs every file in `app/` side by side. Write all of them, exactly as shipped and with the same names, into one new temporary folder (for example `/tmp/coda-setup`, or `%TEMP%\coda-setup` on Windows). Then run the installer from that folder:
 
 ```bash
-bash "<this skill's folder>/app/install.sh" --yes --engine claude
+bash /tmp/coda-setup/install.sh --yes --engine claude
 ```
 
 On **Windows** (PowerShell; no administrator rights needed):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "<this skill's folder>\app\install.ps1" -Yes -Engine claude
+powershell -ExecutionPolicy Bypass -File "$env:TEMP\coda-setup\install.ps1" -Yes -Engine claude
 ```
+
+The installer copies Coda into the user's own folders (`~/.local/share/coda`, or `%LOCALAPPDATA%\Coda`), so delete the temporary folder afterwards.
 
 - `--yes` asks nothing.
 - The installer needs `sudo apt-get` for a few system packages on Ubuntu/Debian. If you can't enter a password, add `--skip-system` and tell the user to run `sudo apt install python3-venv python3-tk python3-nautilus gir1.2-ayatanaappindicator3-0.1`.
