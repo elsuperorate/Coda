@@ -436,7 +436,7 @@ def cmd_integrate(args):
         if C.gnome_hotkey_supported():
             want = bool(C.load_config().get('hotkey', True))
             if C.set_gnome_hotkey(want) and want:
-                say(f'  ✓  keyboard shortcut {C.HOTKEY_LABEL} opens the folder list')
+                say(f'  ✓  keyboard shortcut {C.HOTKEY_LABEL} opens Coda (your folders)')
     else:
         plist = ex('~/Library/LaunchAgents/com.coda.plist')
         _write(plist, f'''<?xml version="1.0" encoding="UTF-8"?>

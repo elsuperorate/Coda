@@ -170,7 +170,7 @@ if [ -z "$ENGINE" ]; then
     ask ENGINE "Which agent should open" "$DEFAULT_ENGINE"
 fi
 "$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; sys.exit(0 if C.find_engine('$ENGINE') or '$ENGINE'=='aider' else 1)" \
-    || warn "$ENGINE is not installed yet — install it, or pick another agent later in Preferences"
+    || warn "$ENGINE is not installed yet — run: coda install $ENGINE   (or pick another agent later)"
 ok "Call Coda opens: $ENGINE"
 [ "$ENGINE" = aider ] || SKIP_AIDER=1
 EXISTING_AIDER=""
@@ -258,9 +258,10 @@ echo -e "  ${GREEN}${BOLD}✓  Coda $("$PY" "$CODE_DIR/coda.py" version | cut -d
 echo
 echo "    Tray icon      search 'Coda' in your apps (starts on login)"
 [ "$OS" = Linux ] && echo "    Right-click    any folder in Files → Call Coda"
+echo "    Ctrl+Alt+C     your folders: Enter continues the last conversation"
 echo "    Terminal       cd my-project && coda"
 echo "    Health check   coda doctor"
-echo "    Uninstall      coda uninstall   (or Preferences → General)"
+echo "    Uninstall      coda uninstall   (or Coda's window → General)"
 echo
 echo "  Coda is a tool: you are responsible for how you use it. It comes with no"
 echo "  warranty and collects no data."

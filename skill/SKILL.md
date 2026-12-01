@@ -1,6 +1,6 @@
 ---
 name: coda
-description: Installs and manages Coda (Linux, Windows, macOS), which adds "Call Coda" to the right-click menu of every folder so the user's coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI or Aider) opens there in one click, plus a tray icon and a `coda` terminal command. Use when the user wants to open their coding agent from the file manager or a folder, set up or fix the right-click menu, switch which agent opens, or update or uninstall Coda.
+description: Installs and manages Coda (Linux, Windows, macOS), which adds "Call Coda" to the right-click menu of every folder so the user's coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI or Aider) opens there in one click. Also a tray icon with folder history (continue the last conversation in one click), a Ctrl+Alt+C folder window with pinning, per-folder agents (e.g. a local Ollama model for one project, Claude for the rest) and a `coda` terminal command. Use when the user wants to open their coding agent from the file manager or a folder, continue earlier conversations, give folders different agents, set up or fix the right-click menu, or update or uninstall Coda.
 ---
 
 # Coda

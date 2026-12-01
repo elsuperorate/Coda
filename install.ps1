@@ -213,7 +213,7 @@ if ($Engine -eq 'aider') {
     }
 } else {
     $exe = Coda-Py "print(C.find_engine('$Engine') or '')"
-    if (-not $exe) { Warn "$Engine is not installed yet - install it, or pick another agent later in Preferences" }
+    if (-not $exe) { Warn "$Engine is not installed yet - run: coda install $Engine   (or pick another agent later)" }
 }
 Ok "Call Coda opens: $Engine"
 
@@ -237,8 +237,9 @@ Write-Host ''
 Write-Host '    Right-click    any folder -> Call Coda'
 Write-Host '                   (Windows 11: right-click -> Show more options -> Call Coda)'
 Write-Host '    Tray icon      the C next to the clock; search "Coda" in the Start menu'
+Write-Host '    Ctrl+Alt+C     your folders: Enter continues the last conversation'
 Write-Host '    Terminal       cd my-project; coda   (in a new terminal window)'
-Write-Host '    Uninstall      coda uninstall   (or Preferences -> General)'
+Write-Host '    Uninstall      coda uninstall   (or Coda window -> General)'
 Write-Host ''
 Write-Host '  Coda is a tool: you are responsible for how you use it. It comes with no'
 Write-Host '  warranty and collects no data.'
