@@ -13,7 +13,22 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.5.1'
+
+# ── A clean start for every agent ─────────────────────────────────────
+# If Coda (the tray, or `coda`) was started from inside a Claude Code
+# session, it inherits that session's variables, and every agent opened
+# later believes it is a sub-session: Claude Code then stops saving
+# conversations, so "Continue" finds nothing. Drop them here: every part
+# of Coda imports this module first, so nothing it starts inherits them.
+# User settings such as CLAUDE_CODE_USE_BEDROCK are kept.
+_SESSION_VARS = ('CLAUDECODE', 'CLAUDE_PID', 'CLAUDE_EFFORT')
+_SESSION_PREFIXES = ('CLAUDE_CODE_SESSION', 'CLAUDE_CODE_CHILD', 'CLAUDE_CODE_MESSAGING',
+                     'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_EXECPATH', 'CLAUDE_CODE_SSE_PORT')
+for _k in list(os.environ):
+    if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
+        os.environ.pop(_k, None)
+
+VERSION  = '2.5.2'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
