@@ -190,8 +190,8 @@ class CodaWindow:
 
         self.status = ttk.Label(f, text='', style='Dim.TLabel', anchor='w')
         self.status.pack(fill='x')
-        ttk.Label(f, text='Enter continue   Ctrl+Enter new   ☆ or Ctrl+P pin   Del remove   '
-                          'Ctrl+O browse   Esc close', style='Dim.TLabel').pack(fill='x', pady=(2, 0))
+        ttk.Label(f, text='Enter continue   Ctrl+Enter new   Ctrl+1…9 open   ☆ or Ctrl+P pin   '
+                          'Del remove   Ctrl+O browse   Esc close', style='Dim.TLabel').pack(fill='x', pady=(2, 0))
 
         for w in (self.entry, self.tree):
             w.bind('<Return>', lambda e: self.activate(resume=True))
@@ -213,6 +213,8 @@ class CodaWindow:
         self.tree.bind('<Button-3>', self._context_menu)
         self.tree.bind('<Motion>', self._on_motion)
         self.tree.bind('<<TreeviewSelect>>', lambda e: self._show_path())
+        for i in range(1, 10):   # Ctrl+1 … Ctrl+9: continue in the nth folder
+            self.root.bind(f'<Control-Key-{i}>', lambda e, i=i: self.open_nth(i))
 
     def refresh_folders(self, keep=None):
         q = self.var_filter.get().strip().lower()
@@ -288,6 +290,14 @@ class CodaWindow:
             self.open(folder, resume)
         elif kind == 'browse':
             self.browse()
+        return 'break'
+
+    def open_nth(self, i):
+        if self.nb.select() != str(self.tab_folders):
+            return None
+        folders = [r for r in self.rows if r[0] == 'folder']
+        if i <= len(folders):
+            self.open(folders[i - 1][1], resume=True)
         return 'break'
 
     def open(self, folder, resume=False):

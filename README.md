@@ -12,10 +12,12 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 |---|---|
 | **Right-click → Call Coda** | Opens your coding agent in any folder from the file manager (Linux with GNOME Files, and Windows) |
 | **History** | C → History lists your recent folders; pick one and press Enter to continue where you left off (or choose *New conversation*) |
-| **Ctrl+Alt+C** | A keyboard-only folder list from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
+| **Ctrl+Alt+C** | Opens Coda's window on your folders from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
 | **Continue the last conversation** | Opening a recent folder continues your agent's last conversation there (`claude --continue`, `codex resume --last`, …) |
 | **`coda` command** | Type `coda` in any terminal to start a session in that folder |
 | **Your agent, your login** | Claude Code, Codex, Cursor Agent, Gemini CLI or Aider: switch from the tray in one click |
+| **Folder agents** | Give a folder its own agent: e.g. a local Ollama model for one project, Claude Code for the rest |
+| **Installs missing agents** | If a folder's agent isn't installed, Coda shows the command and installs it on Enter |
 | **Session fill level** | The C icon fills green → yellow → red as coding sessions open (up to 10) |
 | **Fully offline option** | Aider with a local Ollama model: nothing leaves your machine |
 | **Clean install & uninstall** | One command installs, `coda update` updates, `coda uninstall` removes every trace |
@@ -26,9 +28,11 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 
 ## Screenshots
 
-![Right-click Call Coda in file manager](Call%20Coda.png)
-![System tray icon](System%20tray.png)
-![Coda coding terminal](Launch%20Coda.png)
+![Right-click → Call Coda in the file manager](Call%20Coda.png)
+
+![Coda's window: pinned and recent folders, each with its agent](Coda%20window.png)
+
+![Agent tab: default agent and folder agents](Folder%20agents.png)
 
 ---
 
@@ -96,7 +100,7 @@ If there is nothing to continue yet, Coda starts a new conversation. The shortcu
 
 ### With Aider
 
-When Aider is your agent, pick its AI under **C → Aider Model**:
+When Aider is your agent (or a folder's agent), pick its AI in Coda's window → **Agent → Aider settings** (or **C → Aider Model** when Aider is the default):
 
 | Provider | Free tier | Notes |
 |---|---|---|
@@ -111,11 +115,11 @@ Every change Aider makes is committed to git; `/undo` rolls back the last one. O
 
 ## Requirements
 
-- **Linux:** Debian/Ubuntu based (tested on Zorin OS and Ubuntu); the right-click menu needs GNOME Files (Nautilus)
-- **macOS:** Ventura or later, with [Homebrew](https://brew.sh)
-- **Windows:** 10 or 11 (the installer sets up Python with winget if it is missing)
+- **Linux:** Debian/Ubuntu based (tested on Zorin OS and Ubuntu); the right-click menu and Ctrl+Alt+C need GNOME (Files / Nautilus)
+- **macOS:** Ventura or later, with [Homebrew](https://brew.sh). macOS support is new and not yet tested on a real Mac: please [report problems](https://github.com/sebamuhr/Coda/issues)
+- **Windows:** 10 or 11 (tested on Windows 11; the installer sets up Python with winget if it is missing)
 - Python 3.10+
-- A coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI), or Aider, which the installer can set up for you
+- A coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI or Aider). Coda can install it for you: `coda install <agent>`
 
 ---
 
@@ -167,7 +171,7 @@ Nothing is written to your shell config, and API keys are never placed on a comm
 coda                 # coding session in the current folder
 coda -c              # continue the last conversation in this folder
 coda open ~/project  # coding session in a new terminal window
-coda launch          # the folder list (same as Ctrl+Alt+C)
+coda launch          # Coda's window on Folders (same as Ctrl+Alt+C)
 coda install aider   # install a coding agent (aider, claude, codex, cursor-agent, gemini)
 coda doctor          # check the install, find leftovers or duplicate copies
 coda update          # update to the latest version
@@ -204,7 +208,7 @@ Coda also ships as an agent skill (`skill/SKILL.md`; build the zip with `./make-
 Your desktop
 │
 ├── System tray  (C icon)
-│   ├── Launch Coda  ──────────────► pinned + recent folders (also Ctrl+Alt+C)
+│   ├── Launch Coda  ──────────────► Coda's window on Folders (also Ctrl+Alt+C)
 │   ├── History ▸  ────────────────► recent folders → Continue or New conversation
 │   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
 │   ├── Preferences  ──────────────► Coda's window: Folders · Agent · General
@@ -221,7 +225,7 @@ Your desktop
 
 ## Tips
 
-- **Call Coda** only appears in the right-click menu while Coda is running; quit from the tray and it disappears
+- On Linux, **Call Coda** only appears in the right-click menu while Coda is running; quit from the tray and it disappears (on Windows it is always there)
 - The **fill level** on the C icon shows how many coding sessions are open
 - Something odd? Run `coda doctor`: it shows what is installed where and how to fix leftovers
 

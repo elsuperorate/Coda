@@ -1,6 +1,6 @@
 # Coda — Privacy Policy
 
-*Last updated: 27 November 2026*
+*Last updated: 1 December 2026*
 
 **Short version: Coda's author collects nothing. There are no accounts, no analytics, no telemetry and no Coda servers.**
 
@@ -11,7 +11,12 @@ Coda stores its settings only on your own computer:
 | What | Where |
 |---|---|
 | Settings: which coding agent to open and, if you use Aider, its AI provider, model and API key | `~/.config/coda/config.json`, readable only by your user account |
+| Folder history: the folders you opened with Coda, which ones you pinned, and which folders have their own agent | `~/.config/coda/history.json` and `config.json` |
 | The app itself | `~/.local/share/coda` (or the folder you installed it from) |
+
+On Windows the same files live in `%APPDATA%\Coda` and `%LOCALAPPDATA%\Coda`.
+
+The first time Coda runs, it fills the folder history from the list of project folders your coding agents keep themselves (Claude Code's `~/.claude.json`, Codex's `~/.codex/sessions`). It only reads the folder paths, on your computer, and never the conversations. Remove any folder from the list in Coda's window, or clear it all from the tray (C → History → Clear recent folders).
 
 Running `coda uninstall` removes all of it.
 
