@@ -307,6 +307,13 @@ def make_open_folder_fn(folder, resume=True):
     return _open
 
 
+def make_folder_popup_fn(folder):
+    def _popup(icon, query):
+        C.detached_popen([C.python_bin(gui=True), os.path.join(C.CODE_DIR, 'coda-launcher.py'),
+                          '--folder', folder])
+    return _popup
+
+
 def make_toggle_pin_fn(folder):
     def _toggle(icon, query):
         C.set_pinned(folder, not C.is_pinned(folder))
@@ -333,6 +340,13 @@ def history_menu():
     if not entries:
         return item('History', Menu(item('No recent folders yet', None, enabled=False)))
     labels = C.folder_labels([f for f, _ in entries])
+    if PLATFORM == 'Linux':
+        # GNOME draws a submenu inside a submenu as a confusing stack, so here
+        # a folder opens Coda's own small menu at the mouse pointer instead.
+        folders = [item(_menu_text(('★  ' if pinned else '      ') + name), make_folder_popup_fn(f))
+                   for (f, pinned), name in zip(entries, labels)]
+        return item('History', Menu(*folders, Menu.SEPARATOR,
+                                    item('Clear recent folders', clear_recent)))
     folders = [
         item(_menu_text(('★  ' if pinned else '      ') + name), Menu(
             item('Continue last conversation', make_open_folder_fn(f, resume=True), default=True),

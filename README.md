@@ -49,7 +49,7 @@ Start a session in four ways:
 
 - **Right-click any folder → Call Coda** in your file manager *(Linux and Windows; see the notes below)*
 - **Ctrl+Alt+C** anywhere → your pinned and recent folders (or **C → Launch Coda**)
-- **C → History → a folder** in the tray → *Continue last conversation*, *New conversation* or *Pin to top*
+- **C → History → a folder** in the tray → *Continue last conversation*, *New conversation* or *Pin to top* (on Linux this opens as a small menu at your mouse pointer)
 - From the terminal:
 
 ```bash

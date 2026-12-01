@@ -254,15 +254,66 @@ class Launcher:
         if kind != 'folder':
             return
         m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label='Continue last conversation', command=lambda: self.open(folder, True))
-        m.add_command(label='New conversation', command=lambda: self.open(folder, False))
+        m.add_command(label=pad('Continue last conversation'), command=lambda: self.open(folder, True))
+        m.add_command(label=pad('New conversation'), command=lambda: self.open(folder, False))
         m.add_separator()
-        m.add_command(label='Unpin' if pinned else 'Pin to top', command=self.toggle_pin)
+        m.add_command(label=pad('Unpin' if pinned else 'Pin to top'), command=self.toggle_pin)
         m.add_command(label='Remove from list', command=self.forget)
         m.tk_popup(e.x_root, e.y_root)
 
 
+def folder_menu(folder):
+    """A small menu at the mouse pointer for one folder: Continue / New / Pin.
+    Used by C → History on Linux, where GNOME would otherwise stack a second
+    submenu inside the first one instead of opening it to the side."""
+    root = tk.Tk()
+    root.withdraw()
+    col = UI.apply(root)
+    pinned = C.is_pinned(folder)
+
+    def run(fn):
+        def _do():
+            try:
+                fn()
+            finally:
+                root.after(50, root.destroy)
+        return _do
+
+    m = tk.Menu(root, tearoff=0, bg=col['field'], fg=col['fg'], activebackground=col['sel'],
+                activeforeground=col['selfg'], disabledforeground=col['dim'], relief='flat',
+                borderwidth=6, activeborderwidth=4, font=UI.FONT)
+    name = C.folder_labels([folder])[0]
+    pad = lambda t: f'   {t}      '   # Tk menus have no padding option
+    m.add_command(label=pad(('★  ' if pinned else '') + name), state='disabled', font=UI.FONT_SECTION)
+    m.add_separator()
+    m.add_command(label=pad('Continue last conversation'),
+                  command=run(lambda: C.open_session_window(folder, resume=True)))
+    m.add_command(label=pad('New conversation'),
+                  command=run(lambda: C.open_session_window(folder, resume=False)))
+    m.add_separator()
+    m.add_command(label=pad('Unpin' if pinned else 'Pin to top'),
+                  command=run(lambda: C.set_pinned(folder, not pinned)))
+    m.bind('<Escape>', lambda e: root.destroy())
+
+    x, y = root.winfo_pointerxy()
+    m.tk_popup(x + 2, y + 2)
+    m.focus_set()
+
+    def _watch():   # the menu closes on its own when you click elsewhere
+        try:
+            if not m.winfo_ismapped():
+                root.destroy()
+                return
+        except tk.TclError:
+            return
+        root.after(250, _watch)
+    root.after(600, _watch)
+    root.mainloop()
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == '--folder':
+        return folder_menu(sys.argv[2])
     if _already_open():
         return
     root = tk.Tk()
