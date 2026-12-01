@@ -450,7 +450,8 @@ class CodaWindow:
                 extra = '' if key == 'aider' else '  It uses its own login and model settings.'
                 msg, color = f'✓ Found at {exe}.{extra}', 'green'
             else:
-                msg, color = f"✗ {info['label']} is not installed — get it at {info['url']}", 'red'
+                msg, color = (f"✗ {info['label']} is not installed. Install it with:  "
+                              f"{C.install_command(key)}"), 'red'
             self.root.after(0, lambda: self.lbl_engine_status.config(text=msg,
                                                                      style=STATUS_STYLE[color]))
         threading.Thread(target=_check, daemon=True).start()

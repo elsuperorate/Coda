@@ -59,6 +59,7 @@ coda code --engine codex /path/to/folder
 |---|---|
 | `coda` / `coda code [folder]` | start a session with the agent in this terminal |
 | `coda -c` | continue the agent's last conversation in this folder |
+| `coda install <agent>` | install a coding agent (aider goes into Coda's own environment) |
 | `coda launch` | the pinned/recent folder list (same as Ctrl+Alt+C) |
 | `coda open <folder>` | open a new terminal window with the agent in that folder |
 | `coda tray` / `coda prefs` | start the tray icon / Coda's window |
@@ -75,7 +76,7 @@ coda code --engine codex /path/to/folder
   - On Ubuntu the `python3-nautilus` package must be installed.
   - On Windows 11 it is under right-click → **Show more options**. On Windows, Call Coda works even when the tray icon isn't running.
 - **Ctrl+Alt+C does nothing:** check Coda's window → General → Shortcut, then run `coda integrate` (Linux: needs GNOME; Windows: the C icon must be running).
-- **A terminal opens and says the agent isn't installed:** install that agent, or pick another one in Preferences.
+- **A terminal opens and says the agent isn't installed:** it offers to install it (Enter); or run `coda install <agent>`, or pick another agent in Coda's window → Agent.
 - **Aider says an API key is missing:** the user adds it in Coda's window → Agent → Aider settings. Never ask for keys in chat.
 
 ## Terms

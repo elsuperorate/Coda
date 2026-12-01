@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.4.0'
+VERSION  = '2.4.1'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -573,7 +573,68 @@ def find_aider(cfg=None):
             exe = venv_bin(env, 'aider')
             if os.path.exists(exe):
                 return exe
+    for exe in (os.path.join(HOME, '.local', 'bin', 'aider' + ('.exe' if WINDOWS else '')),):
+        if os.path.exists(exe):   # aider-install puts it here
+            return exe
     return shutil.which('aider')
+
+
+# How each agent is installed (from its maker's docs). Aider is installed by
+# Coda itself, into its own Python environment (install_aider below).
+INSTALL_COMMANDS = {
+    'claude':       {'posix': 'curl -fsSL https://claude.ai/install.sh | bash',
+                     'windows': 'irm https://claude.ai/install.ps1 | iex'},
+    'codex':        {'posix': 'npm install -g @openai/codex',
+                     'windows': 'npm install -g @openai/codex'},
+    'cursor-agent': {'posix': 'curl https://cursor.com/install -fsS | bash',
+                     'windows': "irm 'https://cursor.com/install?win32=true' | iex"},
+    'gemini':       {'posix': 'npm install -g @google/gemini-cli',
+                     'windows': 'npm install -g @google/gemini-cli'},
+}
+
+
+def install_command(engine):
+    if engine == 'aider':
+        return 'coda install aider'
+    cmds = INSTALL_COMMANDS.get(engine, {})
+    return cmds.get('windows' if WINDOWS else 'posix', '')
+
+
+def _aider_python():
+    """A Python aider supports (3.10 – 3.12)."""
+    import sys
+    if (3, 10) <= sys.version_info[:2] <= (3, 12):
+        return [python_bin()]
+    if WINDOWS:
+        for v in ('3.12', '3.11', '3.10'):
+            try:
+                if subprocess.run(['py', f'-{v}', '-c', ''], capture_output=True).returncode == 0:
+                    return ['py', f'-{v}']
+            except OSError:
+                break
+        return None
+    for name in ('python3.12', 'python3.11', 'python3.10'):
+        exe = shutil.which(name)
+        if exe:
+            return [exe]
+    return None
+
+
+def install_aider(log=print):
+    """Install aider into Coda's own environment (DATA_DIR/aider-env).
+    Shows pip's progress. Returns the aider path, or None."""
+    py = _aider_python()
+    if not py:
+        log('coda: aider needs Python 3.10, 3.11 or 3.12, and none was found.')
+        return None
+    log(f'Installing aider into {AIDER_ENV} — this takes a few minutes…\n')
+    if subprocess.run(py + ['-m', 'venv', AIDER_ENV]).returncode != 0:
+        return None
+    pip = [venv_bin(AIDER_ENV, 'python'), '-m', 'pip', 'install', '--disable-pip-version-check']
+    subprocess.run(pip + ['-q', '--upgrade', 'pip'])
+    if subprocess.run(pip + ['--prefer-binary', 'aider-chat']).returncode != 0:
+        return None
+    return find_aider()
 
 
 def find_engine(name):

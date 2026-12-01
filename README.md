@@ -46,6 +46,8 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 
 Coda never touches your agent's login: it just opens the agent, as published by its maker, in the folder you chose.
 
+If the agent a folder needs isn't installed, Coda shows the install command and offers to run it right there. Aider goes into Coda's own Python environment.
+
 Start a session in four ways:
 
 - **Right-click any folder → Call Coda** in your file manager *(Linux and Windows; see the notes below)*
@@ -166,6 +168,7 @@ coda                 # coding session in the current folder
 coda -c              # continue the last conversation in this folder
 coda open ~/project  # coding session in a new terminal window
 coda launch          # the folder list (same as Ctrl+Alt+C)
+coda install aider   # install a coding agent (aider, claude, codex, cursor-agent, gemini)
 coda doctor          # check the install, find leftovers or duplicate copies
 coda update          # update to the latest version
 coda uninstall       # remove Coda completely

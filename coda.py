@@ -153,8 +153,7 @@ def cmd_code(args):
     exe = C.find_engine(engine)
     extra_args, extra_env = [], {}
     if not exe:
-        _fail(args, f'coda: {C.ENGINES[engine]["label"]} is not installed — see {C.ENGINES[engine]["url"]}\n'
-                    f'      or pick another coding agent in Coda → Preferences.')
+        exe = _offer_install(args, engine)
     if engine == 'aider':
         provider = cfg.get('provider', 'Ollama (local)')
         if provider in C.PROVIDER_ENV and not cfg.get('api_key'):
@@ -226,6 +225,40 @@ def cmd_code(args):
                                      [os.environ.get('COMSPEC', 'cmd.exe')]))
         shell = os.environ.get('SHELL') or '/bin/bash'
         os.execvp(shell, [shell, '-i'])
+
+
+def _offer_install(args, engine):
+    """The agent isn't installed: show how, offer to do it now, then go on."""
+    info = C.ENGINES[engine]
+    cmd = C.install_command(engine)
+    say(f'coda: {info["label"]} is not installed yet.\n')
+    if engine == 'aider':
+        say('  Coda can install it for you, into its own folder (nothing else is changed):')
+    else:
+        say(f'  To install it, run:')
+    say(f'\n      {cmd}\n')
+    say(f'  More: {info["url"]}   ·   Or pick another agent in Coda → Agent.\n')
+    interactive = getattr(args, 'keep_open', False) or sys.stdin.isatty()
+    if not interactive:
+        sys.exit(1)
+    try:
+        answer = input('Install it now? [Y/n] ').strip().lower()
+    except EOFError:
+        answer = 'n'
+    if answer not in ('', 'y', 'yes', 's', 'si', 'sí'):
+        _fail(args, f'coda: not installed. Run the command above when you are ready.')
+    say('')
+    if engine == 'aider':
+        exe = C.install_aider(log=say)
+    else:
+        shell = ([shutil.which('pwsh') or 'powershell', '-NoProfile', '-Command', cmd] if C.WINDOWS
+                 else [os.environ.get('SHELL') or '/bin/bash', '-lc', cmd])
+        subprocess.run(shell)
+        exe = C.find_engine(engine)
+    if not exe:
+        _fail(args, f'\ncoda: {info["label"]} still could not be found. See {info["url"]}')
+    say(f'\n✓ {info["label"]} is installed. Starting it…\n')
+    return exe
 
 
 def _fail(args, msg):
@@ -439,6 +472,25 @@ def cmd_integrate(args):
     path_dirs = os.environ.get('PATH', '').split(os.pathsep)
     if not C.WINDOWS and C.BIN_DIR not in path_dirs:
         say('  ⚠  ~/.local/bin is not on your PATH yet — log out and in, or add it to your shell rc.')
+
+
+def cmd_install(args):
+    exe = C.find_engine(args.agent)
+    if exe:
+        say(f'{C.ENGINES[args.agent]["label"]} is already installed: {exe}')
+        return
+    if args.agent == 'aider':
+        exe = C.install_aider(log=say)
+    else:
+        cmd = C.install_command(args.agent)
+        say(f'Running: {cmd}\n')
+        shell = ([shutil.which('pwsh') or 'powershell', '-NoProfile', '-Command', cmd] if C.WINDOWS
+                 else [os.environ.get('SHELL') or '/bin/bash', '-lc', cmd])
+        subprocess.run(shell)
+        exe = C.find_engine(args.agent)
+    if not exe:
+        sys.exit(f'coda: {C.ENGINES[args.agent]["label"]} could not be installed.')
+    say(f'✓ {C.ENGINES[args.agent]["label"]} installed: {exe}')
 
 
 # ── coda doctor ───────────────────────────────────────────────────────
@@ -672,6 +724,9 @@ def main():
                                ('launch', 'coda-launcher.py',
                                 'pinned and recent folders (same as Ctrl+Alt+C)')):
         sub.add_parser(name, help=text).set_defaults(fn=lambda a, s=script: spawn_gui(s))
+    p = sub.add_parser('install', help='install a coding agent (e.g. coda install aider)')
+    p.add_argument('agent', choices=list(C.ENGINES))
+    p.set_defaults(fn=cmd_install)
     p = sub.add_parser('integrate', help='create launcher, autostart and right-click menu')
     p.add_argument('--yes', action='store_true')
     p.add_argument('--no-autostart', action='store_true')
