@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.2.0'
+VERSION  = '2.2.1'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -334,9 +334,10 @@ def load_history():
         with open(HISTORY_FILE, encoding='utf-8') as f:
             h = json.load(f)
         return {'pinned': [p for p in h.get('pinned', []) if isinstance(p, str)],
-                'recent': [p for p in h.get('recent', []) if isinstance(p, str)]}
+                'recent': [p for p in h.get('recent', []) if isinstance(p, str)],
+                'imported': bool(h.get('imported'))}
     except (OSError, ValueError, AttributeError):
-        return {'pinned': [], 'recent': []}
+        return {'pinned': [], 'recent': [], 'imported': False}
 
 
 def save_history(h):
@@ -385,6 +386,75 @@ def clear_recent():
     h = load_history()
     h['recent'] = []
     save_history(h)
+
+
+def _claude_folders():
+    """[(last used, folder)] from Claude Code's own list of projects."""
+    import glob
+    import re
+    try:
+        with open(os.path.join(HOME, '.claude.json'), encoding='utf-8') as f:
+            projects = json.load(f).get('projects') or {}
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for path in projects:
+        if not isinstance(path, str) or not os.path.isdir(path):
+            continue
+        # Claude keeps each project's conversations in ~/.claude/projects/<path with - for symbols>
+        enc = re.sub(r'[^A-Za-z0-9]', '-', path)
+        times = [os.path.getmtime(p) for p in
+                 glob.glob(os.path.join(HOME, '.claude', 'projects', enc, '*.jsonl'))]
+        if times:
+            out.append((max(times), os.path.normpath(path)))
+    return out
+
+
+def _codex_folders(max_files=300):
+    """[(last used, folder)] from Codex's session files (their first line names the folder)."""
+    root = os.path.join(HOME, '.codex', 'sessions')
+    files = []
+    for d, _dirs, names in os.walk(root):
+        files += [os.path.join(d, n) for n in names if n.endswith('.jsonl')]
+    files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+    out = {}
+    for p in files[:max_files]:
+        try:
+            with open(p, encoding='utf-8') as f:
+                first = json.loads(f.readline() or '{}')
+        except (OSError, ValueError):
+            continue
+        cwd = (first.get('payload') or {}).get('cwd') or first.get('cwd')
+        if isinstance(cwd, str) and os.path.isdir(cwd) and cwd not in out:
+            out[cwd] = os.path.getmtime(p)
+    return [(t, os.path.normpath(c)) for c, t in out.items()]
+
+
+def import_agent_history():
+    """Once: fill the recent list from the folders your agents already know,
+    so it isn't empty on the first day. Returns how many were added."""
+    h = load_history()
+    if h.get('imported'):
+        return 0
+    found = []
+    for source in (_claude_folders, _codex_folders):
+        try:
+            found += source()
+        except Exception:
+            pass
+    skip = {_norm(HOME), _norm(os.path.dirname(HOME)), _norm(os.sep)}
+    have = {_norm(p) for p in h['pinned'] + h['recent']}
+    added = []
+    for _t, folder in sorted(found, reverse=True):
+        n = _norm(folder)
+        if n in skip or n in have:
+            continue
+        have.add(n)
+        added.append(folder)
+    h['recent'] = (h['recent'] + added)[:RECENT_MAX]
+    h['imported'] = True
+    save_history(h)
+    return len(added)
 
 
 def history_entries(limit=None):

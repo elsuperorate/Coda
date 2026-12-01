@@ -329,7 +329,7 @@ TRAY_FOLDERS = 8   # how many pinned + recent folders the menu shows
 def folder_items():
     entries = C.history_entries(limit=TRAY_FOLDERS)
     if not entries:
-        return []
+        return [Menu.SEPARATOR, item('No recent folders yet', None, enabled=False)]
     labels = C.folder_labels([f for f, _ in entries])
     opens = [item(_menu_text(('★  ' if pinned else '      ') + name), make_open_folder_fn(f))
              for (f, pinned), name in zip(entries, labels)]
@@ -506,6 +506,10 @@ def main():
     atexit.register(_cleanup_runtime)
     try:
         C.fix_missing_engine()   # e.g. stuck on an Aider that was never installed
+    except Exception:
+        pass
+    try:
+        C.import_agent_history()   # first run: folders your agents already know
     except Exception:
         pass
     try:

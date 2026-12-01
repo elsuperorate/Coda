@@ -47,6 +47,10 @@ def _already_open():
 class Launcher:
     def __init__(self, root):
         self.root = root
+        try:
+            C.import_agent_history()   # first run: folders your agents already know
+        except Exception:
+            pass
         self.col = UI.apply(root)
         UI.set_icon(root)
         self.rows = []          # [(kind, folder, pinned)] for what is shown
