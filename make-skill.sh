@@ -13,6 +13,8 @@ cp install.sh uninstall.sh install.ps1 uninstall.ps1 coda.py coda_common.py coda
    coda-tray.py coda-preferences.py coda-launcher.py coda_app.py coda_ui.py coda_extension.py \
    LICENSE README.md TERMS.md PRIVACY.md "$STAGE/app/"
 chmod +x "$STAGE/app/install.sh" "$STAGE/app/uninstall.sh" "$STAGE/app/coda.py"
+# The copy sold on Agensi: no "support Coda" reminders (see coda_common.SUPPORTER_FILE).
+echo "Thank you for supporting Coda." > "$STAGE/app/SUPPORTER"
 
 # Frontmatter sanity check: name + description are required.
 python3 - "$STAGE/SKILL.md" <<'EOF'

@@ -13,7 +13,7 @@ import subprocess
 import time
 import tempfile
 
-VERSION  = '2.4.3'
+VERSION  = '2.5.0'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -94,6 +94,16 @@ DEFAULT_CONFIG = {
 
 HOTKEY_LABEL = 'Ctrl+Alt+C'
 RECENT_MAX = 15
+
+# ── Supporting Coda ───────────────────────────────────────────────────
+# Coda is free to try. After TRIAL_DAYS, a small window asks once a week to
+# support it on Agensi. The copy sold there carries a SUPPORTER file, which
+# switches the reminder off for good. Nothing is ever sent anywhere: the
+# dates live in the user's own config file.
+SUPPORT_URL = ''          # the Agensi listing; empty = no reminders yet
+TRIAL_DAYS = 14
+REMIND_EVERY_DAYS = 7
+SUPPORTER_FILE = 'SUPPORTER'   # shipped only inside the Agensi zip
 
 # Settings from the Email Agent (removed in 2.0). Dropped from config.json on
 # the next save, so no mail password is left behind on disk.
@@ -322,6 +332,51 @@ def read_tray_pid():
             return int(f.read().strip())
     except (OSError, ValueError):
         return None
+
+
+def is_supporter(cfg=None):
+    cfg = cfg if cfg is not None else load_config()
+    return bool(cfg.get('supporter')) or os.path.exists(os.path.join(CODE_DIR, SUPPORTER_FILE))
+
+
+def claim_supporter():
+    """Installed from the Agensi zip: remember it in the settings, so updates
+    (which replace the app folder) keep the reminder off. True if new."""
+    if not os.path.exists(os.path.join(CODE_DIR, SUPPORTER_FILE)):
+        return False
+    cfg = load_config()
+    if cfg.get('supporter'):
+        return False
+    cfg['supporter'] = True
+    save_config(cfg)
+    return True
+
+
+def support_reminder_due(now=None):
+    """True when the weekly 'support Coda' window should show."""
+    now = now or time.time()
+    cfg = load_config()
+    if not SUPPORT_URL or is_supporter(cfg):
+        return False
+    if not cfg.get('first_seen'):
+        cfg['first_seen'] = int(now)   # the trial starts now
+        save_config(cfg)
+        return False
+    day = 86400
+    return (now - cfg['first_seen'] >= TRIAL_DAYS * day and
+            now - cfg.get('last_reminder', 0) >= REMIND_EVERY_DAYS * day)
+
+
+def mark_reminded(now=None):
+    cfg = load_config()
+    cfg['last_reminder'] = int(now or time.time())
+    save_config(cfg)
+
+
+def trial_days_used(cfg=None):
+    cfg = cfg if cfg is not None else load_config()
+    first = cfg.get('first_seen')
+    return int((time.time() - first) // 86400) if first else 0
 
 
 # ── Recent and pinned folders ─────────────────────────────────────────

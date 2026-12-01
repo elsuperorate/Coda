@@ -583,6 +583,21 @@ class CodaWindow:
         ttk.Label(f, text=f'You have Coda {C.VERSION}. Updates come from GitHub.',
                   style='Dim.TLabel').grid(row=7, column=0, columnspan=2, sticky='w', pady=(4, 0))
 
+        if C.is_supporter(self.cfg):
+            ttk.Separator(f).grid(row=20, column=0, columnspan=2, sticky='ew', pady=16)
+            ttk.Label(f, text='♥  Thank you for supporting Coda!', style='Section.TLabel').grid(
+                row=21, column=0, columnspan=2, sticky='w')
+        elif C.SUPPORT_URL:
+            import webbrowser
+            ttk.Separator(f).grid(row=20, column=0, columnspan=2, sticky='ew', pady=16)
+            ttk.Label(f, text='Support Coda', style='Section.TLabel').grid(
+                row=21, column=0, columnspan=2, sticky='w', pady=(0, 6))
+            ttk.Button(f, text='Support Coda on Agensi', width=22,
+                       command=lambda: webbrowser.open(C.SUPPORT_URL)).grid(row=22, column=0, sticky='w')
+            ttk.Label(f, text='Coda is made by one person. Installing it from Agensi supports it '
+                              'and stops the weekly reminder.', style='Dim.TLabel').grid(
+                row=23, column=0, columnspan=2, sticky='w', pady=(4, 0))
+
         ttk.Separator(f).grid(row=8, column=0, columnspan=2, sticky='ew', pady=16)
         ttk.Label(f, text='Uninstall', style='Section.TLabel').grid(row=9, column=0, columnspan=2,
                                                                     sticky='w', pady=(0, 6))

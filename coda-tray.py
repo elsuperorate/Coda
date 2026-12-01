@@ -451,6 +451,21 @@ def _ensure_ollama_mac():
     if exe:
         C.detached_popen([exe, 'serve'])
 
+# --- Supporting Coda: after the trial, a reminder once a week ---
+def start_support_reminder():
+    def _loop():
+        time.sleep(120)   # never right at login
+        while True:
+            try:
+                if C.support_reminder_due():
+                    C.mark_reminded()
+                    C.detached_popen([C.python_bin(gui=True),
+                                      os.path.join(C.CODE_DIR, 'coda-launcher.py'), '--support'])
+            except Exception:
+                pass
+            time.sleep(3600)
+    threading.Thread(target=_loop, daemon=True).start()
+
 # --- Windows: Ctrl+Alt+C opens the folder list ---
 def start_windows_hotkey():
     """RegisterHotKey needs its own thread with a message loop."""
@@ -509,6 +524,7 @@ def main():
                 and get_active_provider() == 'Ollama (local)':
             threading.Thread(target=_ensure_ollama_mac, daemon=True).start()
         start_badge_monitor(ic)
+        start_support_reminder()
         if C.WINDOWS and cfg.get('hotkey', True):
             start_windows_hotkey()
 

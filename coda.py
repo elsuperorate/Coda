@@ -468,6 +468,8 @@ def cmd_integrate(args):
 </dict></plist>
 ''')
         say('  ✓  login item and ~/Applications/Coda.app')
+    if C.claim_supporter():
+        say('  ✓  thank you for supporting Coda ♥')
     C.write_install(C.CODE_DIR, managed=os.path.realpath(C.CODE_DIR) == os.path.realpath(C.MANAGED_APP_DIR))
     path_dirs = os.environ.get('PATH', '').split(os.pathsep)
     if not C.WINDOWS and C.BIN_DIR not in path_dirs:
