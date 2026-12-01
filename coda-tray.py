@@ -324,19 +324,22 @@ def _menu_text(text):
     return text.replace('&', '&&') if C.WINDOWS else text
 
 
-TRAY_FOLDERS = 8   # how many pinned + recent folders the menu shows
+TRAY_FOLDERS = 10   # how many pinned + recent folders the History menu shows
 
-def folder_items():
+def history_menu():
+    """C → History ▸ : pinned folders (★) first, then recent ones. A click
+    continues the last conversation in that folder."""
     entries = C.history_entries(limit=TRAY_FOLDERS)
     if not entries:
-        return [Menu.SEPARATOR, item('No recent folders yet', None, enabled=False)]
+        return item('History', Menu(item('No recent folders yet', None, enabled=False)))
     labels = C.folder_labels([f for f, _ in entries])
     opens = [item(_menu_text(('★  ' if pinned else '      ') + name), make_open_folder_fn(f))
              for (f, pinned), name in zip(entries, labels)]
     pins = [item(_menu_text(name), make_toggle_pin_fn(f), checked=lambda i, f=f: C.is_pinned(f))
             for (f, _), name in zip(entries, labels)]
-    manage = Menu(*pins, Menu.SEPARATOR, item('Clear recent folders', clear_recent))
-    return [Menu.SEPARATOR, *opens, item('Pin to top', manage)]
+    return item('History', Menu(*opens, Menu.SEPARATOR,
+                                item('Pin to top', Menu(*pins)),
+                                item('Clear recent folders', clear_recent)))
 
 
 # --- Launch Preferences (single instance) ---
@@ -415,7 +418,7 @@ def build_menu():
     hotkey = f'      {C.HOTKEY_LABEL}' if cfg.get('hotkey', True) and PLATFORM != 'Darwin' else ''
     entries = [
         item('Launch Coda' + hotkey, launch_coda, default=True),
-        *folder_items(),
+        history_menu(),
         Menu.SEPARATOR,
         item(f'Agent: {C.session_label(cfg)}', None, enabled=False),
         item('Coding Agent', engine_menu),

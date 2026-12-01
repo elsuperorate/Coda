@@ -11,7 +11,7 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | Feature | Description |
 |---|---|
 | **Right-click → Call Coda** | Opens your coding agent in any folder from the file manager (Linux with GNOME Files, and Windows) |
-| **Recent & pinned folders** | Every folder you open is remembered; pin your favourites to the top. One click in the tray continues where you left off |
+| **History** | C → History lists your recent folders; pin favourites to the top. One click continues where you left off |
 | **Ctrl+Alt+C** | A keyboard-only folder list from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
 | **Continue the last conversation** | Opening a recent folder continues your agent's last conversation there (`claude --continue`, `codex resume --last`, …) |
 | **`coda` command** | Type `coda` in any terminal to start a session in that folder |
@@ -49,7 +49,7 @@ Start a session in four ways:
 
 - **Right-click any folder → Call Coda** in your file manager *(Linux and Windows; see the notes below)*
 - **Ctrl+Alt+C** anywhere → your pinned and recent folders (or **C → Launch Coda**)
-- **C → a recent folder** in the tray menu: continues the last conversation there
+- **C → History → a folder** in the tray: continues the last conversation there
 - From the terminal:
 
 ```bash
@@ -196,7 +196,7 @@ Your desktop
 │
 ├── System tray  (C icon)
 │   ├── Launch Coda  ──────────────► pinned + recent folders (also Ctrl+Alt+C)
-│   ├── ★ Pinned / recent folders ──► continue the last conversation there
+│   ├── History ▸  ────────────────► pinned (★) + recent folders: continue there
 │   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
 │   ├── Preferences  ──────────────► configure everything
 │   └── Quit  ─────────────────────► closes everything cleanly
