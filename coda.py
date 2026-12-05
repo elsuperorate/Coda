@@ -476,7 +476,12 @@ def cmd_integrate(args):
     C.write_install(C.CODE_DIR, managed=os.path.realpath(C.CODE_DIR) == os.path.realpath(C.MANAGED_APP_DIR))
     path_dirs = os.environ.get('PATH', '').split(os.pathsep)
     if not C.WINDOWS and C.BIN_DIR not in path_dirs:
-        say('  ⚠  ~/.local/bin is not on your PATH yet — log out and in, or add it to your shell rc.')
+        if C.PLATFORM == 'Darwin':   # logging out doesn't help on a Mac
+            say('  ⚠  ~/.local/bin is not on your PATH yet, so `coda` only works with its full path.\n'
+                '     To fix it for good, run:\n'
+                "       echo 'export PATH=\"$HOME/.local/bin:$PATH\"' >> ~/.zprofile && source ~/.zprofile")
+        else:
+            say('  ⚠  ~/.local/bin is not on your PATH yet — log out and in, or add it to your shell rc.')
 
 
 def cmd_install(args):

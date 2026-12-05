@@ -28,7 +28,7 @@ for _k in list(os.environ):
     if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
         os.environ.pop(_k, None)
 
-VERSION  = '2.6.0'
+VERSION  = '2.6.1'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -341,8 +341,18 @@ def detached_popen(argv, **kw):
         kw.setdefault('creationflags', 0x00000008 | 0x00000200)   # DETACHED_PROCESS | NEW_PROCESS_GROUP
     else:
         kw.setdefault('start_new_session', True)
-    return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, **kw)
+    # Errors go to ~/.coda-error.log (shown by `coda doctor`), so a window
+    # that fails to open leaves a trace instead of vanishing silently.
+    try:
+        err = open(os.path.join(HOME, '.coda-error.log'), 'a')
+    except OSError:
+        err = subprocess.DEVNULL
+    try:
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=err, **kw)
+    finally:
+        if err is not subprocess.DEVNULL:
+            err.close()
 
 
 def read_tray_pid():

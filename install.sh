@@ -144,8 +144,34 @@ fi
 # ── 3: Python environment for the tray ──────────────────────────
 step 3 "Python environment"
 VENV="$DATA_DIR/venv"
+BASE_PY=python3
+if [ "$OS" = Darwin ]; then
+    # Apple's own python3 ships an old Tk that crashes on current macOS, so
+    # Coda's windows would flash a Python icon and vanish. Use a Python whose
+    # tkinter works (Homebrew's, with python-tk from step 1).
+    tk_ok() { "$1" -c 'import sys, tkinter; sys.exit(not (sys.version_info >= (3, 10) and tkinter.TkVersion >= 8.6))' 2>/dev/null; }
+    BASE_PY=""
+    BREW_PREFIX=$(brew --prefix 2>/dev/null || echo /opt/homebrew)
+    for cand in "$BREW_PREFIX"/bin/python3 "$BREW_PREFIX"/bin/python3.1[0-9] /usr/local/bin/python3 python3; do
+        c=$(command -v "$cand" 2>/dev/null || true)
+        if [ -n "$c" ] && tk_ok "$c"; then BASE_PY="$c"; break; fi
+    done
+    if [ -z "$BASE_PY" ]; then
+        brew install -q python-tk >/dev/null 2>&1 || true
+        for cand in "$BREW_PREFIX"/bin/python3 "$BREW_PREFIX"/bin/python3.1[0-9]; do
+            c=$(command -v "$cand" 2>/dev/null || true)
+            if [ -n "$c" ] && tk_ok "$c"; then BASE_PY="$c"; break; fi
+        done
+    fi
+    [ -n "$BASE_PY" ] || die "no Python with a working Tk found — run: brew install python-tk, then this installer again"
+    # An environment made earlier from Apple's Python: start it over.
+    if [ -x "$VENV/bin/python3" ] && ! tk_ok "$VENV/bin/python3"; then
+        rm -rf "$VENV"
+        echo -e "  ${GRAY}Rebuilt Coda's Python environment (the old one had a broken Tk).${NC}"
+    fi
+fi
 # --system-site-packages: the tray needs the system's GTK/AppIndicator bindings.
-[ -x "$VENV/bin/python3" ] || python3 -m venv --system-site-packages "$VENV" \
+[ -x "$VENV/bin/python3" ] || "$BASE_PY" -m venv --system-site-packages "$VENV" \
     || die "could not create a Python venv (on Ubuntu: sudo apt install python3-venv)"
 "$VENV/bin/python3" -m pip install -q --upgrade pip
 "$VENV/bin/python3" -m pip install -q pystray pillow
@@ -170,8 +196,17 @@ if [ -z "$ENGINE" ]; then
     echo "                  for local Ollama models, or a Gemini, Claude or OpenAI key"
     ask ENGINE "Which agent should open" "$DEFAULT_ENGINE"
 fi
-"$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; sys.exit(0 if C.find_engine('$ENGINE') or '$ENGINE'=='aider' else 1)" \
-    || warn "$ENGINE is not installed yet — run: coda install $ENGINE   (or pick another agent later)"
+if ! "$PY" -c "import sys; sys.path.insert(0,'$CODE_DIR'); import coda_common as C; sys.exit(0 if C.find_engine('$ENGINE') or '$ENGINE'=='aider' else 1)"; then
+    # The chosen agent isn't installed: offer to do it now (Enter = yes).
+    INSTALL_AGENT=y
+    ask INSTALL_AGENT "$ENGINE is not installed yet. Install it now? (y/n)" "y"
+    case "$(lc "$INSTALL_AGENT")" in
+        y|yes|s|si|"")
+            "$PY" "$CODE_DIR/coda.py" install "$ENGINE" \
+                || warn "$ENGINE could not be installed — run later: coda install $ENGINE" ;;
+        *)  warn "$ENGINE is not installed yet — run: coda install $ENGINE   (or pick another agent later)" ;;
+    esac
+fi
 ok "Call Coda opens: $ENGINE"
 [ "$ENGINE" = aider ] || SKIP_AIDER=1
 EXISTING_AIDER=""

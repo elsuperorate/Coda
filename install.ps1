@@ -214,7 +214,17 @@ if ($Engine -eq 'aider') {
     }
 } else {
     $exe = Coda-Py "print(C.find_engine('$Engine') or '')"
-    if (-not $exe) { Warn "$Engine is not installed yet - run: coda install $Engine   (or pick another agent later)" }
+    if (-not $exe) {
+        # The chosen agent isn't installed: offer to do it now (Enter = yes).
+        $ans = Ask "$Engine is not installed yet. Install it now? (y/n)" 'y'
+        if ($ans.ToLower() -in @('y', 'yes', 's', 'si')) {
+            & $VPy (Join-Path $CodeDir 'coda.py') install $Engine
+            Refresh-Path
+            if ($LASTEXITCODE -ne 0) { Warn "$Engine could not be installed - run later: coda install $Engine" }
+        } else {
+            Warn "$Engine is not installed yet - run: coda install $Engine   (or pick another agent later)"
+        }
+    }
 }
 Ok "Call Coda opens: $Engine"
 
