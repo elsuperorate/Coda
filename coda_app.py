@@ -378,7 +378,12 @@ class CodaWindow:
         self.cb_engine.bind('<<ComboboxSelected>>', self._on_engine_change)
         self.lbl_engine_status = ttk.Label(f, text='', style='Dim.TLabel', wraplength=520,
                                            justify='left')
-        self.lbl_engine_status.grid(row=3, column=0, columnspan=3, sticky='w', pady=(0, 6))
+        self.lbl_engine_status.grid(row=3, column=0, columnspan=2, sticky='w', pady=(0, 6))
+        # Shown only when the chosen agent isn't installed: one click installs it.
+        self.btn_install = ttk.Button(f, text='Install', style='Accent.TButton',
+                                      command=self._install_engine)
+        self.btn_install.grid(row=3, column=2, sticky='e', pady=(0, 6))
+        self.btn_install.grid_remove()
 
         # Aider-only settings (other agents bring their own login and model)
         self.aider_box = ttk.LabelFrame(f, text=' Aider settings ', padding=10)
@@ -463,12 +468,38 @@ class CodaWindow:
                          if key == 'opencode' else '  It uses its own login and model settings.')
                 msg, color = f'✓ Found at {exe}.{extra}', 'green'
             else:
-                msg, color = (f"✗ {info['label']} is not installed. Install it with:  "
+                msg, color = (f"✗ {info['label']} is not installed. Click Install, or run:  "
                               f"{C.install_command(key)}"), 'red'
+            self.root.after(0, lambda: (self.btn_install.grid_remove() if exe
+                                        else self.btn_install.grid()))
             self.root.after(0, lambda: self.lbl_engine_status.config(text=msg,
                                                                      style=STATUS_STYLE[color]))
         threading.Thread(target=_check, daemon=True).start()
         self.refresh_folders(keep=self.current()[1])
+
+    def _install_engine(self):
+        """Agent tab → Install: a terminal window installs the agent, then the
+        status is checked again."""
+        key = self._engine_key()
+        try:
+            C.open_install_window(key)
+        except Exception as e:
+            messagebox.showerror('Coda', str(e), parent=self.root)
+            return
+        self.lbl_engine_status.config(text=f"Installing {C.ENGINES[key]['label']} in a terminal window… "
+                                           "This updates when it's done.", style='Dim.TLabel')
+        self.btn_install.grid_remove()
+
+        def _poll(tries=0):
+            if self._engine_key() != key:
+                return
+
+            def _check():   # find_engine can take seconds: not on the UI thread
+                found = C.find_engine(key)
+                self.root.after(0, lambda: self._on_engine_change() if found or tries > 200
+                                else self.root.after(3000, lambda: _poll(tries + 1)))
+            threading.Thread(target=_check, daemon=True).start()
+        self.root.after(3000, _poll)
 
     def _on_provider_change(self, event=None):
         provider = self.var_provider.get()

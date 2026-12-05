@@ -28,7 +28,7 @@ for _k in list(os.environ):
     if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
         os.environ.pop(_k, None)
 
-VERSION  = '2.6.5'
+VERSION  = '2.6.6'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -769,13 +769,15 @@ def installed_engines():
 
 
 def fix_missing_engine(cfg=None):
-    """If the chosen agent isn't installed but another one is, switch to that
-    one and save it. (Older versions defaulted to Aider, so a user with only
-    Claude Code could end up stuck on an Aider that was never installed.)
+    """Older Coda versions defaulted to Aider, so someone with only Claude Code
+    could be stuck on an Aider that was never installed. Only that case is
+    repaired: if the agent is Aider, Aider is missing and another agent is
+    installed, switch to it. An agent the user picked (e.g. Claude Code, not
+    installed yet) is never changed: Coda offers to install it instead.
     Returns the agent that was replaced, or None if nothing changed."""
     cfg = cfg if cfg is not None else load_config()
     engine = cfg.get('engine') or DEFAULT_CONFIG['engine']
-    if engine in ENGINES and find_engine(engine):
+    if engine != 'aider' or find_engine('aider'):
         return None
     others = [e for e in installed_engines() if e != engine]
     if not others:
@@ -965,6 +967,18 @@ def open_session_window(folder, resume=False):
     cfg = load_config()
     title = f'Coda · {session_label(dict(cfg, engine=engine_for(folder, cfg)))}'
     argv = coda_command() + ['code', '--keep-open'] + (['--continue'] if resume else []) + [folder]
+    open_terminal(argv, folder, title)
+
+
+def open_install_window(engine):
+    """A terminal window that installs `engine` (Agent tab → Install)."""
+    label = ENGINES.get(engine, {}).get('label', engine)
+    argv = coda_command() + ['install', engine, '--wait']
+    open_terminal(argv, HOME, f'Coda · installing {label}')
+
+
+def open_terminal(argv, folder, title):
+    """Run argv in a new terminal window in `folder`."""
     if WINDOWS:
         wt = shutil.which('wt') or shutil.which('wt.exe')
         if wt:   # Windows Terminal, when installed (standard on Windows 11)

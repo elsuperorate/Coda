@@ -542,21 +542,30 @@ def cmd_integrate(args):
 
 def cmd_install(args):
     exe = C.find_engine(args.agent)
+    label = C.ENGINES[args.agent]["label"]
     if exe:
-        say(f'{C.ENGINES[args.agent]["label"]} is already installed: {exe}')
-        return
-    if args.agent == 'aider':
-        exe = C.install_aider(log=say)
+        say(f'{label} is already installed: {exe}')
     else:
-        cmd = C.install_command(args.agent)
-        say(f'Running: {cmd}\n')
-        shell = ([shutil.which('pwsh') or 'powershell', '-NoProfile', '-Command', cmd] if C.WINDOWS
-                 else [os.environ.get('SHELL') or '/bin/bash', '-lc', cmd])
-        subprocess.run(shell)
-        exe = C.find_engine(args.agent)
+        if args.agent == 'aider':
+            exe = C.install_aider(log=say)
+        else:
+            cmd = C.install_command(args.agent)
+            say(f'Installing {label}…\nRunning: {cmd}\n')
+            shell = ([shutil.which('pwsh') or 'powershell', '-NoProfile', '-Command', cmd] if C.WINDOWS
+                     else [os.environ.get('SHELL') or '/bin/bash', '-lc', cmd])
+            subprocess.run(shell)
+            exe = C.find_engine(args.agent)
+        if exe:
+            say(f'\n✓ {label} installed: {exe}')
+        else:
+            say(f'\ncoda: {label} could not be installed. See {C.ENGINES[args.agent]["url"]}')
+    if getattr(args, 'wait', False):   # opened from Coda's window: let the user read it
+        try:
+            input('\nPress Enter to close this window. ')
+        except EOFError:
+            pass
     if not exe:
-        sys.exit(f'coda: {C.ENGINES[args.agent]["label"]} could not be installed.')
-    say(f'✓ {C.ENGINES[args.agent]["label"]} installed: {exe}')
+        sys.exit(1)
 
 
 # ── coda doctor ───────────────────────────────────────────────────────
@@ -792,6 +801,7 @@ def main():
         sub.add_parser(name, help=text).set_defaults(fn=lambda a, s=script: spawn_gui(s))
     p = sub.add_parser('install', help='install a coding agent (e.g. coda install aider)')
     p.add_argument('agent', choices=list(C.ENGINES))
+    p.add_argument('--wait', action='store_true', help=argparse.SUPPRESS)
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser('integrate', help='create launcher, autostart and right-click menu')
     p.add_argument('--yes', action='store_true')
