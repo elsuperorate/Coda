@@ -28,7 +28,7 @@ for _k in list(os.environ):
     if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
         os.environ.pop(_k, None)
 
-VERSION  = '2.6.1'
+VERSION  = '2.6.2'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'

@@ -436,13 +436,23 @@ def quit_app(icon, query):
     threading.Timer(2.0, lambda: os._exit(0)).start()
 
 # --- macOS: start Ollama if it is installed but not running ---
-def _ensure_ollama_mac():
-    import urllib.request
+def _ollama_running():
+    """Anything listening on Ollama's port (IPv4 or IPv6), or an ollama process."""
+    import socket
+    for host in ('127.0.0.1', '::1'):
+        try:
+            with socket.create_connection((host, 11434), timeout=2):
+                return True
+        except OSError:
+            pass
     try:
-        urllib.request.urlopen('http://localhost:11434', timeout=3)
-        return
+        return subprocess.run(['pgrep', '-x', 'ollama'], capture_output=True).returncode == 0
     except Exception:
-        pass
+        return False
+
+def _ensure_ollama_mac():
+    if _ollama_running():   # e.g. the Ollama app: starting a second one only fails
+        return
     exe = shutil.which('ollama') or next(
         (p for p in ('/usr/local/bin/ollama', '/opt/homebrew/bin/ollama',
                      '/Applications/Ollama.app/Contents/Resources/ollama')

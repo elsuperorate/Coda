@@ -38,6 +38,8 @@ def _hex(rgba):
 
 def _mix(a, b, t):
     """Blend colour a towards b by t (0..1)."""
+    if not (a.startswith('#') and b.startswith('#')):
+        return a   # a system colour name (macOS, Windows): use it as it is
     a, b = a.lstrip('#'), b.lstrip('#')
     ca = [int(a[i:i + 2], 16) for i in (0, 2, 4)]
     cb = [int(b[i:i + 2], 16) for i in (0, 2, 4)]
@@ -77,16 +79,33 @@ def _gtk_theme():
         return None
 
 
-def _finish(p):
+def _is_dark(color, root=None):
+    """True for a dark background. Works for '#rrggbb' and for system colour
+    names (macOS 'systemWindowBackgroundColor', Windows 'SystemButtonFace')."""
+    try:
+        if color.startswith('#'):
+            return sum(int(color[i:i + 2], 16) for i in (1, 3, 5)) < 3 * 128
+        if root is not None:
+            return sum(v >> 8 for v in root.winfo_rgb(color)) < 3 * 128
+    except Exception:
+        pass
+    return False
+
+
+def _finish(p, root=None):
     """Colours every window uses, derived from the base palette."""
-    dark = sum(int(p['bg'].lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)) < 3 * 128
-    p.setdefault('button', _mix(p['bg'], p['fg'], 0.06))
-    p.setdefault('button_hover', _mix(p['bg'], p['fg'], 0.12))
-    p.setdefault('accent', p['sel'])
-    p.setdefault('ok', '#57c26a' if dark else '#26843a')
-    p.setdefault('error', '#ee6b5f' if dark else '#c0392b')
-    p.setdefault('link', p['sel'])
-    p.setdefault('pin', p['fg'])
+    dark = _is_dark(p['bg'], root)
+    # Only fill in what's missing (setdefault would compute every default).
+    defaults = (('button', lambda: _mix(p['bg'], p['fg'], 0.06)),
+                ('button_hover', lambda: _mix(p['bg'], p['fg'], 0.12)),
+                ('accent', lambda: p['sel']),
+                ('ok', lambda: '#57c26a' if dark else '#26843a'),
+                ('error', lambda: '#ee6b5f' if dark else '#c0392b'),
+                ('link', lambda: p['sel']),
+                ('pin', lambda: p['fg']))
+    for key, make in defaults:
+        if key not in p:
+            p[key] = make()
     return p
 
 
@@ -132,7 +151,7 @@ def apply(root, setting=None):
                              selfg='SystemHighlightText', border='SystemButtonShadow',
                              button='SystemButtonFace', button_hover='SystemButtonFace',
                              accent='SystemHighlight', ok='#107c10', error='#c42b1c',
-                             link='#0067c0', pin='SystemWindowText'))
+                             link='#0067c0', pin='SystemWindowText'), root)
             _set_fonts(root, 'Segoe UI', 9)
         else:
             c = _finish(dict(bg='systemWindowBackgroundColor', field='systemTextBackgroundColor',
@@ -141,7 +160,7 @@ def apply(root, setting=None):
                              border='systemSeparatorColor', button='systemWindowBackgroundColor',
                              button_hover='systemWindowBackgroundColor', accent='systemLinkColor',
                              ok='systemGreenColor', error='systemRedColor', link='systemLinkColor',
-                             pin='systemTextColor'))
+                             pin='systemTextColor'), root)
             _set_fonts(root, 'system', 13)
         _named_styles(st, c)
         s, m = st.configure, st.map
