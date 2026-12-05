@@ -404,27 +404,26 @@ def build_menu():
     return Menu(*entries)
 
 # --- Quit ---
-def _confirm_close_sessions(n):
-    import tkinter as tk
-    from tkinter import messagebox
-    r = tk.Tk()
-    r.withdraw()
-    s = 's' if n != 1 else ''
-    ok = messagebox.askyesno(
-        "Quit Coda",
-        f"You have {n} Coda session{s} open.\n\nQuit anyway? They will be closed.",
-        parent=r)
-    r.destroy()
-    return ok
+def _ask_about_sessions(n):
+    """'keep', 'close' or 'cancel' — asked in Coda's own small window."""
+    try:
+        r = subprocess.run([C.python_bin(gui=True), os.path.join(C.CODE_DIR, 'coda-launcher.py'),
+                            '--quit', str(n)])
+        return {11: 'close', 12: 'cancel'}.get(r.returncode, 'keep')
+    except Exception:
+        return 'keep'   # never close someone's work because a window failed
 
 def quit_app(icon, query):
     sessions = C.live_sessions()
-    if sessions and not _confirm_close_sessions(len(sessions)):
+    answer = _ask_about_sessions(len(sessions)) if sessions else 'close'
+    if answer == 'cancel':
         return
-    # Each session is a `coda code` process: on SIGTERM it stops its own aider
-    # and exits, which closes its terminal window. Nothing else is touched.
-    for pid, _path in sessions:
-        C.terminate(pid, force=C.WINDOWS)   # Windows: the whole session, agent included
+    if answer == 'close':
+        # Each Coda session is a `coda code` process: on SIGTERM it stops its
+        # agent and exits, which closes its terminal window. Adopted sessions
+        # are the agent itself. Nothing else is touched.
+        for pid, _path in sessions:
+            C.terminate(pid, force=C.WINDOWS)   # Windows: the whole session, agent included
     for proc in [_prefs_proc]:
         try:
             if proc is not None and proc.poll() is None:
@@ -466,6 +465,18 @@ def start_support_reminder():
             time.sleep(3600)
     threading.Thread(target=_loop, daemon=True).start()
 
+# --- Agent sessions started outside Coda: offer to add them, once ---
+def start_adopt_question():
+    def _run():
+        time.sleep(4)   # let the desktop settle after login
+        try:
+            if C.external_sessions():
+                C.detached_popen([C.python_bin(gui=True),
+                                  os.path.join(C.CODE_DIR, 'coda-launcher.py'), '--adopt'])
+        except Exception:
+            pass
+    threading.Thread(target=_run, daemon=True).start()
+
 # --- Windows: Ctrl+Alt+C opens the folder list ---
 def start_windows_hotkey():
     """RegisterHotKey needs its own thread with a message loop."""
@@ -486,8 +497,12 @@ def start_windows_hotkey():
 
 # --- Main ---
 def main():
+    open_window = '--open' in sys.argv[1:]   # started from the app menu / Spotlight / Start
     if is_already_running():
-        show_notification("Coda", "Coda is already running")
+        if open_window:
+            launch_coda()   # Coda is running: just show its window
+        else:
+            show_notification("Coda", "Coda is already running")
         sys.exit(0)
 
     write_lock()
@@ -525,6 +540,9 @@ def main():
             threading.Thread(target=_ensure_ollama_mac, daemon=True).start()
         start_badge_monitor(ic)
         start_support_reminder()
+        start_adopt_question()
+        if open_window:
+            launch_coda()
         if C.WINDOWS and cfg.get('hotkey', True):
             start_windows_hotkey()
 

@@ -2,7 +2,7 @@
 
 > **Right-click any folder → your AI coding agent opens right there.**
 
-No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to the right-click menu of every folder, and a small **C** icon to your system tray (Linux, Windows) or menu bar (macOS). One click, and Claude Code, Codex, Cursor Agent, Gemini CLI or Aider is working in that folder.
+No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to the right-click menu of every folder, and a small **C** icon to your system tray (Linux, Windows) or menu bar (macOS). One click, and Claude Code, Codex, Cursor Agent, Gemini CLI, OpenCode or Aider is working in that folder.
 
 ---
 
@@ -15,11 +15,13 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | **Ctrl+Alt+C** | Opens Coda's window on your folders from anywhere: type to filter, ↑↓, Enter (Linux with GNOME, and Windows) |
 | **Continue the last conversation** | Opening a recent folder continues your agent's last conversation there (`claude --continue`, `codex resume --last`, …) |
 | **`coda` command** | Type `coda` in any terminal to start a session in that folder |
-| **Your agent, your login** | Claude Code, Codex, Cursor Agent, Gemini CLI or Aider: switch from the tray in one click |
-| **Folder agents** | Give a folder its own agent: e.g. a local Ollama model for one project, Claude Code for the rest |
+| **Your agent, your login** | Claude Code, Codex, Cursor Agent, Gemini CLI, OpenCode or Aider: switch from the tray in one click |
+| **Folder agents** | Give a folder its own agent: e.g. OpenCode with a local Ollama model for one project, Claude Code for the rest |
 | **Installs missing agents** | If a folder's agent isn't installed, Coda shows the command and installs it on Enter |
 | **Session fill level** | The C icon fills green → yellow → red as coding sessions open (up to 10) |
-| **Fully offline option** | Aider with a local Ollama model: nothing leaves your machine |
+| **Sessions started elsewhere** | Agents you opened in a normal terminal can join Coda when it starts, so every session is in one place (Linux, macOS) |
+| **Quit without losing work** | Quitting Coda asks whether to keep your sessions running or close them |
+| **Fully offline option** | OpenCode (or Aider) with a local Ollama model: nothing leaves your machine |
 | **Clean install & uninstall** | One command installs, `coda update` updates, `coda uninstall` removes every trace |
 | **System look** | Coda's windows use your desktop's own colours, font and light/dark mode |
 | **Privacy** | Coda collects nothing: no accounts, no analytics, no servers |
@@ -38,7 +40,7 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 
 ## Coding agents
 
-**Call Coda opens the coding agent you already use.** Pick the default in C → *Coding Agent* or in Coda's window → **Agent**. Under *Folder agents* you can give single folders their own agent (subfolders included): say Aider with your local Ollama for one project and Claude Code everywhere else.
+**Call Coda opens the coding agent you already use.** Pick the default in C → *Coding Agent* or in Coda's window → **Agent**. Under *Folder agents* you can give single folders their own agent (subfolders included): say OpenCode with your local Ollama for one project and Claude Code everywhere else.
 
 | Agent | Notes |
 |---|---|
@@ -46,7 +48,8 @@ No more `cd ~/some/long/path && claude` every time. Coda adds **Call Coda** to t
 | [Codex CLI](https://github.com/openai/codex) | uses its own login |
 | [Cursor Agent](https://cursor.com/cli) | uses its own login |
 | [Gemini CLI](https://github.com/google-gemini/gemini-cli) | uses its own login |
-| [Aider](https://aider.chat) | works with local Ollama models or a Gemini / Claude / OpenAI key: the 100 % offline option |
+| [OpenCode](https://opencode.ai) | uses its own settings; **the best choice for local Ollama models**: it works agentically (reads, edits, runs commands) and calls tools reliably |
+| [Aider](https://aider.chat) | simpler; works with local Ollama models or a Gemini / Claude / OpenAI key, set in Coda |
 
 Coda never touches your agent's login: it just opens the agent, as published by its maker, in the folder you chose.
 
@@ -92,11 +95,33 @@ If there is nothing to continue yet, Coda starts a new conversation. The shortcu
 | Codex CLI | `codex resume --last` |
 | Cursor Agent | `cursor-agent resume` |
 | Gemini CLI | `gemini --resume latest` |
+| OpenCode | `opencode --continue` |
 | Aider | `aider --restore-chat-history` |
 
 > **Windows 11 note:** Call Coda is in the classic right-click menu: right-click a folder → **Show more options** → **Call Coda** (or Shift + right-click). The short Windows 11 menu only shows apps with a signed app package.
 >
 > **macOS note:** Finder doesn't let apps add right-click actions without a signed App Extension, so on macOS use **C → Launch Coda** from the menu bar or the `coda` command.
+
+### With a local model (OpenCode)
+
+For a model running on your own computer or home server with [Ollama](https://ollama.com), pick **OpenCode**: it works like Claude Code (reads files, edits, runs commands) and handles tool calls much better than Aider. Install it with `coda install opencode`, then tell OpenCode where your Ollama runs in `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3:8b",
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": { "baseURL": "http://localhost:11434/v1" },
+      "models": { "qwen3:8b": { "name": "Qwen3 8B", "tool_call": true } }
+    }
+  }
+}
+```
+
+Use your server's address instead of `localhost` if Ollama runs on another machine. Agentic work needs a model that supports tool calls and a large context (32k or more); Ollama's default context is small, so raise `num_ctx` or use a model variant with a bigger one. More: [opencode.ai/docs/providers](https://opencode.ai/docs/providers).
 
 ### With Aider
 
@@ -119,7 +144,7 @@ Every change Aider makes is committed to git; `/undo` rolls back the last one. O
 - **macOS:** Ventura or later, with [Homebrew](https://brew.sh). macOS support is new and not yet tested on a real Mac: please [report problems](https://github.com/sebamuhr/Coda/issues)
 - **Windows:** 10 or 11 (tested on Windows 11; the installer sets up Python with winget if it is missing)
 - Python 3.10+
-- A coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI or Aider). Coda can install it for you: `coda install <agent>`
+- A coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI, OpenCode or Aider). Coda can install it for you: `coda install <agent>`
 
 ---
 
@@ -172,7 +197,7 @@ coda                 # coding session in the current folder
 coda -c              # continue the last conversation in this folder
 coda open ~/project  # coding session in a new terminal window
 coda launch          # Coda's window on Folders (same as Ctrl+Alt+C)
-coda install aider   # install a coding agent (aider, claude, codex, cursor-agent, gemini)
+coda install opencode  # install a coding agent (claude, codex, cursor-agent, gemini, opencode, aider)
 coda doctor          # check the install, find leftovers or duplicate copies
 coda update          # update to the latest version
 coda uninstall       # remove Coda completely
@@ -210,7 +235,7 @@ Your desktop
 ├── System tray  (C icon)
 │   ├── Launch Coda  ──────────────► Coda's window on Folders (also Ctrl+Alt+C)
 │   ├── History ▸  ────────────────► recent folders → Continue or New conversation
-│   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini or Aider
+│   ├── Coding Agent  ─────────────► Claude Code, Codex, Cursor, Gemini, OpenCode or Aider
 │   ├── Preferences  ──────────────► Coda's window: Folders · Agent · General
 │   └── Quit  ─────────────────────► closes everything cleanly
 │
@@ -227,6 +252,7 @@ Your desktop
 
 - On Linux, **Call Coda** only appears in the right-click menu while Coda is running; quit from the tray and it disappears (on Windows it is always there)
 - The **fill level** on the C icon shows how many coding sessions are open
+- **Quit** asks before touching your sessions: *Keep open* leaves them running (Coda counts them again on its next start), *Close sessions* ends them
 - Something odd? Run `coda doctor`: it shows what is installed where and how to fix leftovers
 
 ---

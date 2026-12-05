@@ -416,15 +416,17 @@ def cmd_integrate(args):
     elif C.PLATFORM == 'Linux':
         icon = ex('~/.local/share/icons/coda.png')
         write_icon_png(icon)
-        desktop = ('[Desktop Entry]\nType=Application\nName=Coda\n'
-                   'Comment=Open your AI coding agent in any folder\n'
-                   f'Exec={tray}\nIcon={icon}\nTerminal=false\n'
-                   'Categories=Development;Utility;\nStartupNotify=false\n')
-        _write(ex('~/.local/share/applications/coda.desktop'), desktop, 0o755)
+        def desktop(exec_line):
+            return ('[Desktop Entry]\nType=Application\nName=Coda\n'
+                    'Comment=Open your AI coding agent in any folder\n'
+                    f'Exec={exec_line}\nIcon={icon}\nTerminal=false\n'
+                    'Categories=Development;Utility;\nStartupNotify=false\n')
+        # From the app menu: open Coda's window (and start the C icon if needed).
+        _write(ex('~/.local/share/applications/coda.desktop'), desktop(f'{tray} --open'), 0o755)
         say('  ✓  app launcher entry')
-        if not args.no_autostart:
+        if not args.no_autostart:   # at login: just the C icon, no window
             _write(ex('~/.config/autostart/coda.desktop'),
-                   desktop + 'X-GNOME-Autostart-enabled=true\n')
+                   desktop(tray) + 'X-GNOME-Autostart-enabled=true\n')
             say('  ✓  start on login')
         ext_dst = ex('~/.local/share/nautilus-python/extensions/coda_extension.py')
         os.makedirs(os.path.dirname(ext_dst), exist_ok=True)
@@ -455,8 +457,9 @@ def cmd_integrate(args):
         subprocess.run(['launchctl', 'load', plist], capture_output=True)
         app = ex('~/Applications/Coda.app/Contents')
         _write(os.path.join(app, 'MacOS', 'Coda'),
-               '#!/bin/bash\nlaunchctl kickstart "gui/$(id -u)/com.coda.tray" 2>/dev/null '
-               f'|| exec {tray}\n', 0o755)
+               # Spotlight / Applications → Coda: open the window. The tray
+               # starts too if it isn't running (and, if it is, just opens it).
+               f'#!/bin/bash\nexec {tray} --open\n', 0o755)
         _write(os.path.join(app, 'Info.plist'), '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>

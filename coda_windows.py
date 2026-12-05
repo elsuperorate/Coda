@@ -104,7 +104,7 @@ def write_start_menu_shortcut():
     os.makedirs(os.path.dirname(START_MENU_LNK), exist_ok=True)
     ps = ('$s = (New-Object -ComObject WScript.Shell).CreateShortcut(' + _ps_str(START_MENU_LNK) + '); '
           '$s.TargetPath = ' + _ps_str(C.python_bin(gui=True)) + '; '
-          '$s.Arguments = ' + _ps_str(_q(os.path.join(C.CODE_DIR, 'coda-tray.py'))) + '; '
+          '$s.Arguments = ' + _ps_str(_q(os.path.join(C.CODE_DIR, 'coda-tray.py')) + ' --open') + '; '
           '$s.WorkingDirectory = ' + _ps_str(C.HOME) + '; '
           '$s.Description = ' + _ps_str('Open your AI coding agent in any folder') + '; '
           + ('$s.IconLocation = ' + _ps_str(ICON_FILE) + '; ' if os.path.exists(ICON_FILE) else '')

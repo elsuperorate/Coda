@@ -457,7 +457,10 @@ class CodaWindow:
             exe = C.find_engine(key)
             info = C.ENGINES[key]
             if exe:
-                extra = '' if key == 'aider' else '  It uses its own login and model settings.'
+                extra = ('' if key == 'aider' else
+                         '  It uses its own settings: models and your Ollama server go in '
+                         '~/.config/opencode/opencode.json (see opencode.ai/docs/providers).'
+                         if key == 'opencode' else '  It uses its own login and model settings.')
                 msg, color = f'✓ Found at {exe}.{extra}', 'green'
             else:
                 msg, color = (f"✗ {info['label']} is not installed. Install it with:  "

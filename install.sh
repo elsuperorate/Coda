@@ -12,7 +12,7 @@
 #    --reconfigure    ask the setup questions even if Coda is already configured
 #    --skip-system    don't install system packages (apt / brew)
 #    --engine NAME    coding agent "Call Coda" opens: claude, codex, cursor-agent,
-#                     gemini or aider (default: the first one already installed,
+#                     gemini, opencode or aider (default: the first one already installed,
 #                     else claude). Aider is only installed when you pick it.
 #    --skip-aider     don't install aider
 #    --no-autostart   don't start Coda on login
@@ -48,8 +48,8 @@ while [ $# -gt 0 ]; do
         *) echo "Unknown option: $arg (see --help)"; exit 1 ;;
     esac
 done
-case "$ENGINE" in ""|claude|codex|cursor-agent|gemini|aider) ;;
-    *) echo "Unknown --engine '$ENGINE' (claude, codex, cursor-agent, gemini, aider)"; exit 1 ;;
+case "$ENGINE" in ""|claude|codex|cursor-agent|gemini|opencode|aider) ;;
+    *) echo "Unknown --engine '$ENGINE' (claude, codex, cursor-agent, gemini, opencode, aider)"; exit 1 ;;
 esac
 
 BOLD=$(tput bold 2>/dev/null || true); RESET=$(tput sgr0 2>/dev/null || true)
@@ -165,6 +165,7 @@ if [ -z "$ENGINE" ]; then
     echo "    codex         Codex CLI"
     echo "    cursor-agent  Cursor Agent"
     echo "    gemini        Gemini CLI"
+    echo "    opencode      OpenCode: the best choice for local Ollama models"
     echo "    aider         Aider (optional; Coda installs it only if you pick it):"
     echo "                  for local Ollama models, or a Gemini, Claude or OpenAI key"
     ask ENGINE "Which agent should open" "$DEFAULT_ENGINE"
@@ -251,7 +252,8 @@ step 6 "Launcher, autostart and right-click menu"
 INTEGRATE_ARGS=()
 [ "$YES" = 1 ] && INTEGRATE_ARGS+=(--yes)
 [ "$AUTOSTART" = 0 ] && INTEGRATE_ARGS+=(--no-autostart)
-"$PY" "$CODE_DIR/coda.py" integrate "${INTEGRATE_ARGS[@]}"
+# ${arr[@]+"${arr[@]}"}: macOS bash 3.2 treats an empty array as unset under set -u
+"$PY" "$CODE_DIR/coda.py" integrate ${INTEGRATE_ARGS[@]+"${INTEGRATE_ARGS[@]}"}
 
 echo
 echo -e "  ${GREEN}${BOLD}✓  Coda $("$PY" "$CODE_DIR/coda.py" version | cut -d' ' -f2) is installed.${RESET}"

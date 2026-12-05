@@ -1,6 +1,6 @@
 ---
 name: coda
-description: Installs and manages Coda (Linux, Windows, macOS), which adds "Call Coda" to the right-click menu of every folder so the user's coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI or Aider) opens there in one click. Also a tray icon with folder history (continue the last conversation in one click), a Ctrl+Alt+C folder window with pinning, per-folder agents (e.g. a local Ollama model for one project, Claude for the rest) and a `coda` terminal command. Use when the user wants to open their coding agent from the file manager or a folder, continue earlier conversations, give folders different agents, set up or fix the right-click menu, or update or uninstall Coda.
+description: Installs and manages Coda (Linux, Windows, macOS), which adds "Call Coda" to the right-click menu of every folder so the user's coding agent (Claude Code, Codex, Cursor Agent, Gemini CLI, OpenCode or Aider) opens there in one click. Also a tray icon with folder history (continue the last conversation in one click), a Ctrl+Alt+C folder window with pinning, per-folder agents (e.g. a local Ollama model for one project, Claude for the rest) and a `coda` terminal command. Use when the user wants to open their coding agent from the file manager or a folder, continue earlier conversations, give folders different agents, set up or fix the right-click menu, or update or uninstall Coda.
 ---
 
 # Coda
@@ -21,7 +21,7 @@ Run `coda doctor`.
 
 ## Install
 
-Ask the user which coding agent Call Coda should open. Suggest the one you're running in: `claude`, `codex`, `cursor-agent` or `gemini`.
+Ask the user which coding agent Call Coda should open. Suggest the one you're running in: `claude`, `codex`, `cursor-agent`, `gemini` or `opencode`. For local Ollama models, recommend `opencode`.
 
 The installer needs every file in `app/` side by side. Write all of them, exactly as shipped and with the same names, into one new temporary folder (for example `/tmp/coda-setup`, or `%TEMP%\coda-setup` on Windows). Then run the installer from that folder:
 
@@ -51,7 +51,7 @@ After installing, tell the user:
 
 ## Switching the agent
 
-The user can switch in the tray (C icon → *Coding Agent*) or in Coda's window (`coda prefs`, *Agent* tab). The same tab has *Folder agents*: a folder (and its subfolders) can open with its own agent, e.g. Aider with a local Ollama model for one project. For one session only:
+The user can switch in the tray (C icon → *Coding Agent*) or in Coda's window (`coda prefs`, *Agent* tab). The same tab has *Folder agents*: a folder (and its subfolders) can open with its own agent, e.g. OpenCode with a local Ollama model for one project. For one session only:
 
 ```bash
 coda code --engine codex /path/to/folder
@@ -63,7 +63,7 @@ coda code --engine codex /path/to/folder
 |---|---|
 | `coda` / `coda code [folder]` | start a session with the agent in this terminal |
 | `coda -c` | continue the agent's last conversation in this folder |
-| `coda install <agent>` | install a coding agent (aider goes into Coda's own environment) |
+| `coda install <agent>` | install a coding agent (claude, codex, cursor-agent, gemini, opencode, aider; aider goes into Coda's own environment) |
 | `coda launch` | the pinned/recent folder list (same as Ctrl+Alt+C) |
 | `coda open <folder>` | open a new terminal window with the agent in that folder |
 | `coda tray` / `coda prefs` | start the tray icon / Coda's window |
@@ -81,6 +81,7 @@ coda code --engine codex /path/to/folder
   - On Windows 11 it is under right-click → **Show more options**. On Windows, Call Coda works even when the tray icon isn't running.
 - **Ctrl+Alt+C does nothing:** check Coda's window → General → Shortcut, then run `coda integrate` (Linux: needs GNOME; Windows: the C icon must be running).
 - **A terminal opens and says the agent isn't installed:** it offers to install it (Enter); or run `coda install <agent>`, or pick another agent in Coda's window → Agent.
+- **OpenCode can't reach the local model:** its Ollama server and models are set in `~/.config/opencode/opencode.json` (provider with `baseURL` `http://<host>:11434/v1`, models with `"tool_call": true`). See https://opencode.ai/docs/providers.
 - **Aider says an API key is missing:** the user adds it in Coda's window → Agent → Aider settings. Never ask for keys in chat.
 
 ## Terms

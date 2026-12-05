@@ -13,7 +13,7 @@
 #  Options:
 #    -Yes            no questions; use defaults
 #    -Engine NAME    coding agent "Call Coda" opens: claude, codex,
-#                    cursor-agent, gemini or aider
+#                    cursor-agent, gemini, opencode or aider
 #    -NoAutostart    don't start Coda on login
 #    -NoStart        don't start Coda when the install finishes
 #
@@ -38,7 +38,7 @@ $AppDir  = Join-Path $DataDir 'app'
 $Venv    = Join-Path $DataDir 'venv'
 $VPy     = Join-Path $Venv 'Scripts\python.exe'
 $VPyw    = Join-Path $Venv 'Scripts\pythonw.exe'
-$Engines = @('claude', 'codex', 'cursor-agent', 'gemini', 'aider')
+$Engines = @('claude', 'codex', 'cursor-agent', 'gemini', 'opencode', 'aider')
 
 function Step($n, $text) { Write-Host ''; Write-Host "[$n/6] $text" -ForegroundColor Cyan }
 function Ok($text)   { Write-Host "    OK  $text" -ForegroundColor Green }
@@ -185,6 +185,7 @@ if (-not $Engine) {
     Write-Host '    codex         Codex CLI'
     Write-Host '    cursor-agent  Cursor Agent'
     Write-Host '    gemini        Gemini CLI'
+    Write-Host '    opencode      OpenCode: the best choice for local Ollama models'
     Write-Host '    aider         Aider (optional; Coda installs it only if you pick it):'
     Write-Host '                  for local Ollama models, or a Gemini, Claude or OpenAI key'
     $Engine = Ask 'Which agent should open' $default

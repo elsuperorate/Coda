@@ -28,7 +28,7 @@ for _k in list(os.environ):
     if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
         os.environ.pop(_k, None)
 
-VERSION  = '2.5.2'
+VERSION  = '2.6.0'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -83,7 +83,9 @@ PROVIDER_MODELS = {
 PROVIDER_ENV = {'Gemini': 'GEMINI_API_KEY', 'OpenAI': 'OPENAI_API_KEY', 'Claude': 'ANTHROPIC_API_KEY'}
 
 # Which coding agent "Call Coda" opens. Everything except aider brings its
-# own login and model choice, so Coda only passes the folder.
+# own login and model choice, so Coda only passes the folder. OpenCode is the
+# recommended agent for local models (Ollama): it calls tools far more
+# reliably than Aider. Its model and server live in its own opencode.json.
 ENGINES = {
     'claude':       {'label': 'Claude Code',  'cmd': 'claude',       'url': 'https://claude.com/claude-code',
                      'continue': ['--continue']},
@@ -93,6 +95,8 @@ ENGINES = {
                      'continue': ['resume']},
     'gemini':       {'label': 'Gemini CLI',   'cmd': 'gemini',       'url': 'https://github.com/google-gemini/gemini-cli',
                      'continue': ['--resume', 'latest']},
+    'opencode':     {'label': 'OpenCode',     'cmd': 'opencode',     'url': 'https://opencode.ai',
+                     'continue': ['--continue']},
     'aider':        {'label': 'Aider',        'cmd': 'aider',        'url': 'https://aider.chat',
                      'continue': ['--restore-chat-history']},
 }
@@ -660,6 +664,8 @@ INSTALL_COMMANDS = {
                      'windows': "irm 'https://cursor.com/install?win32=true' | iex"},
     'gemini':       {'posix': 'npm install -g @google/gemini-cli',
                      'windows': 'npm install -g @google/gemini-cli'},
+    'opencode':     {'posix': 'curl -fsSL https://opencode.ai/install | bash',
+                     'windows': 'npm install -g opencode-ai'},
 }
 
 
@@ -721,7 +727,8 @@ def find_engine(name):
                 os.path.join(os.environ.get('APPDATA', ''), 'npm'),      # npm install -g
                 os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Programs', cmd),
                 os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'WinGet', 'Links'),
-                os.path.join(HOME, '.bun', 'bin'), os.path.join(HOME, '.cargo', 'bin')]
+                os.path.join(HOME, '.bun', 'bin'), os.path.join(HOME, '.cargo', 'bin'),
+                os.path.join(HOME, '.opencode', 'bin')]                  # OpenCode's installer
         for d in dirs:
             for ext in ('.exe', '.cmd', '.bat', ''):
                 p = os.path.join(d, cmd + ext)
@@ -729,7 +736,7 @@ def find_engine(name):
                     return p
         return None
     for d in ('~/.local/bin', '~/.npm-global/bin', '~/.bun/bin', '~/.cargo/bin',
-              '/usr/local/bin', '/opt/homebrew/bin', '~/.claude/local'):
+              '/usr/local/bin', '/opt/homebrew/bin', '~/.claude/local', '~/.opencode/bin'):
         p = os.path.join(os.path.expanduser(d), cmd)
         if os.access(p, os.X_OK):
             return p
@@ -813,6 +820,129 @@ def live_sessions():
             except OSError:
                 pass
     return alive
+
+
+# ── Sessions started outside Coda ─────────────────────────────────────
+# An agent opened in a plain terminal (e.g. `claude` typed by hand) is not
+# counted on the C icon and isn't asked about on Quit. Coda can "adopt" it:
+# it then gets a marker like Coda's own sessions (ext_<pid>_<time>) and its
+# folder goes into the history.
+IGNORED_FILE = os.path.join(RUNTIME_DIR, 'ignored-sessions')   # "Not now" answers
+
+
+def _proc_table():
+    """{pid: (ppid, argv, has_tty, cwd)} for this user's processes (Linux, macOS)."""
+    procs = {}
+    if PLATFORM == 'Linux':
+        for name in os.listdir('/proc'):
+            if not name.isdigit():
+                continue
+            p = f'/proc/{name}'
+            try:
+                with open(f'{p}/stat') as f:
+                    ppid = int(f.read().rsplit(')', 1)[1].split()[1])
+                with open(f'{p}/cmdline', 'rb') as f:
+                    argv = [a.decode(errors='replace') for a in f.read().split(b'\0') if a]
+                tty = os.readlink(f'{p}/fd/0').startswith(('/dev/pts/', '/dev/tty'))
+                cwd = os.readlink(f'{p}/cwd')
+            except (OSError, ValueError, IndexError):
+                continue   # gone, or not ours
+            procs[int(name)] = (ppid, argv, tty, cwd)
+    elif PLATFORM == 'Darwin':
+        try:
+            out = subprocess.run(['ps', '-U', str(os.getuid()), '-o', 'pid=,ppid=,tty=,command='],
+                                 capture_output=True, text=True, timeout=5).stdout
+        except Exception:
+            return procs
+        for line in out.splitlines():
+            parts = line.split(None, 3)
+            if len(parts) == 4 and parts[0].isdigit():
+                procs[int(parts[0])] = (int(parts[1]), parts[3].split(), parts[2] not in ('??', '-'), None)
+    return procs
+
+
+def _agent_of(argv):
+    """Which agent a command line runs (None if none). Handles `node codex.js`, `python …/aider`."""
+    names = [os.path.splitext(os.path.basename(a))[0] for a in argv[:2]]
+    if not names:
+        return None
+    first = names[0]
+    if (first in ('node', 'bun') or first.startswith('python')) and len(names) > 1:
+        first = names[1]
+    return next((k for k, v in ENGINES.items() if v['cmd'] == first), None)
+
+
+def _mac_cwd(pid):
+    try:
+        out = subprocess.run(['lsof', '-a', '-p', str(pid), '-d', 'cwd', '-Fn'],
+                             capture_output=True, text=True, timeout=5).stdout
+        return next((l[1:] for l in out.splitlines() if l.startswith('n')), None)
+    except Exception:
+        return None
+
+
+def _read_ignored():
+    try:
+        with open(IGNORED_FILE) as f:
+            return {int(x) for x in f.read().split() if x.isdigit()}
+    except OSError:
+        return set()
+
+
+def external_sessions(include_ignored=False):
+    """Interactive agent sessions running in a terminal that Coda didn't start.
+    Returns [(pid, engine, folder)]. Linux and macOS (empty on Windows)."""
+    if WINDOWS:
+        return []
+    procs = _proc_table()
+    owned = {pid for pid, _ in live_sessions()}            # Coda's own + adopted
+    skip = set() if include_ignored else _read_ignored()
+    found = []
+    for pid, (ppid, argv, tty, cwd) in procs.items():
+        engine = _agent_of(argv)
+        if not engine or not tty or pid in owned or pid in skip:
+            continue
+        # Started by Coda, or a helper of another agent (e.g. Claude's sub-agents)?
+        p, inside = ppid, False
+        for _ in range(12):
+            if p in owned or p not in procs:
+                inside = p in owned
+                break
+            if _agent_of(procs[p][1]):
+                inside = True
+                break
+            p = procs[p][0]
+        if inside:
+            continue
+        folder = cwd or _mac_cwd(pid)
+        if folder:
+            found.append((pid, engine, folder))
+    return sorted(found, key=lambda s: s[2].lower())
+
+
+def adopt_sessions(sessions):
+    """Count these sessions as Coda's (icon, Quit) and remember their folders."""
+    os.makedirs(MARKER_DIR, exist_ok=True)
+    for pid, _engine, folder in sessions:
+        try:
+            open(os.path.join(MARKER_DIR, f'ext_{pid}_{int(time.time())}'), 'w').close()
+        except OSError:
+            pass
+        try:
+            add_recent(folder)
+        except Exception:
+            pass
+
+
+def ignore_sessions(sessions):
+    """'Not now': don't ask about these again (until they end; pids are reused rarely)."""
+    pids = _read_ignored() | {pid for pid, _e, _f in sessions}
+    try:
+        os.makedirs(RUNTIME_DIR, exist_ok=True)
+        with open(IGNORED_FILE, 'w') as f:
+            f.write(' '.join(str(p) for p in sorted(pids)))
+    except OSError:
+        pass
 
 
 def open_session_window(folder, resume=False):
