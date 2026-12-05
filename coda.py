@@ -307,6 +307,33 @@ def write_launcher():
            0o755)
 
 
+# ── macOS login items (launchd) ───────────────────────────────────────
+# `launchctl load/unload` are the old commands: run over SSH or from some
+# shells they load into the wrong session, where a menu bar icon never
+# shows. bootstrap/bootout into gui/<uid> is the user's own desktop session.
+OLD_MAC_LABELS = ('com.coda.ollama',)   # Coda 1.x started Ollama with its own agent
+
+
+def _mac_gui_domain():
+    return f'gui/{os.getuid()}'
+
+
+def mac_unload(plist=None, label=None):
+    dom = _mac_gui_domain()
+    if label:
+        subprocess.run(['launchctl', 'bootout', f'{dom}/{label}'], capture_output=True)
+    if plist:
+        subprocess.run(['launchctl', 'bootout', dom, plist], capture_output=True)
+        subprocess.run(['launchctl', 'unload', plist], capture_output=True)   # older macOS
+
+
+def mac_load(plist):
+    mac_unload(plist)
+    if subprocess.run(['launchctl', 'bootstrap', _mac_gui_domain(), plist],
+                      capture_output=True).returncode != 0:
+        subprocess.run(['launchctl', 'load', plist], capture_output=True)
+
+
 def write_icon_png(path):
     try:
         from PIL import Image, ImageDraw
@@ -350,6 +377,9 @@ def cleanup_legacy(remove_old_copies=None, verbose=True):
     """Remove launchers/aliases/locks left by older Coda versions and stray copies."""
     removed = []
     files = LEGACY_LINUX if C.PLATFORM == 'Linux' else LEGACY_MAC if C.PLATFORM == 'Darwin' else []
+    if C.PLATFORM == 'Darwin':
+        for label in OLD_MAC_LABELS:
+            mac_unload(label=label)
     for p in files + LEGACY_RUNTIME:
         if remove_path(ex(p)):
             removed.append(p)
@@ -453,8 +483,9 @@ def cmd_integrate(args):
   <key>StandardErrorPath</key><string>{H}/.coda-error.log</string>
 </dict></plist>
 ''')
-        subprocess.run(['launchctl', 'unload', plist], capture_output=True)
-        subprocess.run(['launchctl', 'load', plist], capture_output=True)
+        for label in OLD_MAC_LABELS:   # leftovers still running from old versions
+            mac_unload(label=label)
+        mac_load(plist)
         # ~/Applications/Coda.app (Spotlight, Launchpad): opens Coda's window
         # and starts the C icon if it isn't running. Built with osacompile so
         # macOS treats it as a real app (a bare shell-script bundle can open
@@ -677,7 +708,7 @@ def cmd_uninstall(args):
             say('  ✓  removed the coda command from your PATH')
     for p in (LINUX_FILES if C.PLATFORM == 'Linux' else MAC_FILES if C.PLATFORM == 'Darwin' else []):
         if C.PLATFORM == 'Darwin' and p.endswith('.plist'):
-            subprocess.run(['launchctl', 'unload', ex(p)], capture_output=True)
+            mac_unload(ex(p), label='com.coda.tray')
         if remove_path(ex(p)):
             say(f'  ✓  removed {p}')
     if C.PLATFORM == 'Linux':
