@@ -455,12 +455,35 @@ def cmd_integrate(args):
 ''')
         subprocess.run(['launchctl', 'unload', plist], capture_output=True)
         subprocess.run(['launchctl', 'load', plist], capture_output=True)
-        app = ex('~/Applications/Coda.app/Contents')
-        _write(os.path.join(app, 'MacOS', 'Coda'),
-               # Spotlight / Applications → Coda: open the window. The tray
-               # starts too if it isn't running (and, if it is, just opens it).
-               f'#!/bin/bash\nexec {tray} --open\n', 0o755)
-        _write(os.path.join(app, 'Info.plist'), '''<?xml version="1.0" encoding="UTF-8"?>
+        # ~/Applications/Coda.app (Spotlight, Launchpad): opens Coda's window
+        # and starts the C icon if it isn't running. Built with osacompile so
+        # macOS treats it as a real app (a bare shell-script bundle can open
+        # in Script Editor instead).
+        import shlex
+        app_root = ex('~/Applications/Coda.app')
+        shutil.rmtree(app_root, ignore_errors=True)
+        cmd = (f'nohup {shlex.quote(C.python_bin())} '
+               f'{shlex.quote(os.path.join(C.CODE_DIR, "coda-tray.py"))} --open >/dev/null 2>&1 &')
+        script = 'do shell script "' + cmd.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        built = subprocess.run(['osacompile', '-o', app_root, '-e', script],
+                               capture_output=True).returncode == 0
+        if built:
+            subprocess.run(['plutil', '-replace', 'LSUIElement', '-bool', 'YES',
+                            os.path.join(app_root, 'Contents', 'Info.plist')], capture_output=True)
+            subprocess.run(['plutil', '-replace', 'CFBundleIdentifier', '-string', 'com.sebamuhr.coda',
+                            os.path.join(app_root, 'Contents', 'Info.plist')], capture_output=True)
+            icns = os.path.join(app_root, 'Contents', 'Resources', 'applet.icns')
+            png = os.path.join(app_root, 'Contents', 'Resources', 'coda.png')
+            try:   # the C as the app icon
+                write_icon_png(png)
+                subprocess.run(['sips', '-s', 'format', 'icns', png, '--out', icns], capture_output=True)
+                os.remove(png)
+            except Exception:
+                pass
+        else:   # no osacompile (shouldn't happen): the old shell-script bundle
+            app = os.path.join(app_root, 'Contents')
+            _write(os.path.join(app, 'MacOS', 'Coda'), f'#!/bin/bash\nexec {tray} --open\n', 0o755)
+            _write(os.path.join(app, 'Info.plist'), '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Coda</string>
@@ -470,6 +493,8 @@ def cmd_integrate(args):
   <key>LSUIElement</key><true/>
 </dict></plist>
 ''')
+        subprocess.run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/'
+                        'LaunchServices.framework/Support/lsregister', '-f', app_root], capture_output=True)
         say('  ✓  login item and ~/Applications/Coda.app')
     if C.claim_supporter():
         say('  ✓  thank you for supporting Coda ♥')

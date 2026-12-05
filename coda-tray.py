@@ -458,7 +458,7 @@ def _ensure_ollama_mac():
                      '/Applications/Ollama.app/Contents/Resources/ollama')
          if os.access(p, os.X_OK)), None)
     if exe:
-        C.detached_popen([exe, 'serve'])
+        C.detached_popen([exe, 'serve'], stderr=subprocess.DEVNULL)   # its log isn't Coda's
 
 # --- Supporting Coda: after the trial, a reminder once a week ---
 def start_support_reminder():
