@@ -540,7 +540,12 @@ def main():
             icon.stop()
         finally:
             os._exit(0)
-    signal.signal(signal.SIGTERM, _on_term)
+    if PLATFORM != 'Darwin':
+        signal.signal(signal.SIGTERM, _on_term)
+    # macOS: the main thread sits in AppKit's run loop, where a Python signal
+    # handler never runs, so SIGTERM (installer, `coda update`, pkill) was
+    # ignored and the old Coda stayed alive. The default action just ends the
+    # process; the lock is released by the system and stale files are harmless.
 
     def setup(ic):
         ic.visible = True
