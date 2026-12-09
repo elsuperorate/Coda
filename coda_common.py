@@ -28,7 +28,7 @@ for _k in list(os.environ):
     if _k in _SESSION_VARS or _k.startswith(_SESSION_PREFIXES):
         os.environ.pop(_k, None)
 
-VERSION  = '2.6.6'
+VERSION  = '2.6.7'
 REPO     = 'sebamuhr/Coda'
 PLATFORM = platform.system()          # 'Linux', 'Darwin' or 'Windows'
 WINDOWS  = PLATFORM == 'Windows'
@@ -988,11 +988,23 @@ def open_terminal(argv, folder, title):
             subprocess.Popen(argv, cwd=folder, creationflags=0x00000010)   # CREATE_NEW_CONSOLE
         return
     if PLATFORM == 'Darwin':
+        # Not `osascript … tell application "Terminal" to do script`: that needs
+        # the Automation permission, and without it macOS launches Terminal but
+        # silently drops the command (an empty window, no agent). Opening a
+        # .command file needs no permission: Terminal just runs it.
         import shlex
-        line = ' '.join(shlex.quote(a) for a in argv)
-        line = line.replace('\\', '\\\\').replace('"', '\\"')
-        subprocess.Popen(['osascript', '-e', f'tell application "Terminal" to do script "{line}"',
-                          '-e', 'tell application "Terminal" to activate'])
+        import tempfile
+        os.makedirs(RUNTIME_DIR, exist_ok=True)
+        fd, script = tempfile.mkstemp(prefix='session-', suffix='.command', dir=RUNTIME_DIR)
+        safe_title = title.replace('\033', '').replace('\007', '')
+        with os.fdopen(fd, 'w') as f:
+            f.write('#!/bin/sh\n'
+                    'rm -f "$0"\n'
+                    f"printf '\\033]0;%s\\007' {shlex.quote(safe_title)}\n"
+                    f'cd {shlex.quote(folder)} || exit 1\n'
+                    f'exec {" ".join(shlex.quote(a) for a in argv)}\n')
+        os.chmod(script, 0o700)
+        subprocess.Popen(['open', '-a', 'Terminal', script])
         return
     for term in (['gnome-terminal', f'--title={title}', '--'],
                  ['kgx', f'--title={title}', '--'],
